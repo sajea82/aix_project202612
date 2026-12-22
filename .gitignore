@@ -1,0 +1,8 @@
+.venv/
+web.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+/project/web/db.sqlite3

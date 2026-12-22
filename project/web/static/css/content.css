@@ -1,0 +1,127 @@
+.columns {
+    --search-width: clamp(290px, 21vw, 330px);
+    --gap: 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--search-width);
+    gap: var(--gap);
+    container-type: inline-size;
+}
+/* 기존 16:9 배너 높이의 75% */
+.hero { position: relative; aspect-ratio: 64 / 27; }
+.hero img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 55%;
+    border-radius: 20px;
+}
+@media (min-width: 1001px) {
+    /* 본문 너비에서 검색창과 간격을 뺀 값이 배너 너비다. */
+    #search {
+        height: calc((100cqw - var(--search-width) - var(--gap)) * 27 / 64);
+        overflow-y: auto;
+    }
+}
+.hero div {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    padding-top: 3%;
+    text-shadow: 0 0 12px white, 0 0 22px white;
+}
+h1 { font-size: clamp(17px, 2vw, 32px); }
+h1 strong { display: block; color: #102e9f; font-size: clamp(32px, 4vw, 62px); line-height: 1.1; }
+h2, h3 { display: flex; align-items: center; gap: 12px; font-size: clamp(20px, 1.45vw, 24px); }
+#services { margin-top: 24px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button {
+    flex: 1;
+    font-size: clamp(18px, 1.6vw, 26px);
+    font-weight: bold;
+    padding: 10px 3px;
+    background: linear-gradient(110deg, #d9efff, #bee4ff);
+    border-radius: 18px 18px 0 0;
+}
+.tabs button:hover { text-decoration: underline; }
+#services button[aria-pressed="true"], .field button, .selectors button { color: white; background: var(--green); }
+#services > div:not(.tabs), aside, .info section {
+    border: 1px solid #dce4e8;
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 3px 9px #152e3712;
+}
+#services > div:not(.tabs) { border-radius: 0 0 20px 20px; }
+.cards, .info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cards:not(.expanded) li:nth-child(n+7) { display: none; }
+.cards li {
+    --tint: #fff4d6;
+    --badge: #ffb300;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    border-radius: 16px;
+    background: linear-gradient(150deg, #ffffffaa, transparent), var(--tint);
+    border: 2px solid white;
+    box-shadow: 0 2px 6px #18253424;
+    padding: 0 5%;
+}
+.cards li:nth-child(6n+2) { --tint: #daefff; --badge: #168bf0; }
+.cards li:nth-child(6n+3) { --tint: #f1e3ff; --badge: #b044e5; }
+.cards li:nth-child(6n+4) { --tint: #ffe2e4; --badge: #fc4350; }
+.cards li:nth-child(6n+5) { --tint: #dcfbea; --badge: #009945; }
+.cards b { padding: 20px 0 12px; font-size: clamp(17px, 1.5vw, 24px); overflow-wrap: anywhere; }
+.cards span { display: inline-block; padding: 0 10px; font-size: .85em; border-radius: 30px; color: white; background: var(--badge); }
+.cards img { align-self: end; width: 40%; height: 114px; object-fit: contain; object-position: bottom; }
+.more { display: block; margin: 16px auto 0; color: #006840; font-weight: bold; }
+#region { text-align: center; }
+.selectors { display: flex; justify-content: center; align-items: end; gap: 16px; margin: 22px 0; }
+.selectors label { flex: 1; text-align: left; font-weight: bold; }
+.selectors select, .selectors button { display: block; border: 1px solid #c6d6d3; border-radius: 10px; padding: 12px; }
+.selectors select { width: 100%; margin-top: 6px; }
+
+/* 검색창은 본문이 끝나면 함께 올라간다. */
+aside { position: sticky; top: 16px; align-self: start; }
+#search { padding: 10px; }
+#search h2 { background: var(--green); border-radius: 16px 16px 0 0; padding: 12px 18px; color: white; font-size: 24px; }
+aside .tabs { background: var(--green); padding: 0 3px; }
+aside .tabs button { font-size: 18px; }
+aside button[aria-pressed="true"] { background: white; }
+#keyword, #custom { padding: 18px 16px; font-size: 18px; font-weight: bold; }
+.field { display: flex; border: 1px solid #c8d0d4; border-radius: 12px; overflow: hidden; margin: 14px 0 20px; }
+.field input { flex: 1; min-width: 0; padding: 14px 8px; font-size: 16px; font-weight: normal; }
+.field button { width: 50px; }
+.lens { display: inline-block; width: .87em; height: .87em; border: 3px solid; border-radius: 50%; position: relative; margin-right: 4px; }
+.lens::after { content: ""; position: absolute; width: 65%; height: 3px; background: currentColor; left: 85%; top: 100%; transform: rotate(45deg); }
+h3 { margin: 0 0 12px; border-top: 1px solid #dde6e8; padding-top: 12px; }
+h3 .lens, .info svg { color: var(--green); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tags li { padding: 4px 10px; border: 1px solid #d2dade; border-radius: 22px; font-size: 16px; }
+small { display: block; text-align: center; margin: 10px; color: #556474; font-size: 15px; }
+.info { margin-top: 22px; gap: 20px; }
+.info h2 { padding-bottom: 10px; border-bottom: 1px solid #e0e6ea; }
+.info h2 span { background: var(--green); color: white; border-radius: 50%; width: 1.5em; text-align: center; }
+.info p { margin: 16px 0; color: #455565; }
+@media (max-width: 1200px) {
+    .cards li { flex-direction: column; align-items: center; }
+    .cards img { align-self: center; width: 90%; height: 94px; }
+    .cards b { padding: 12px 0 0; text-align: center; }
+}
+@media (max-width: 1000px), (max-height: 610px) {
+    aside { position: static; }
+}
+@media (max-width: 1000px) {
+    .columns, .info { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+    .tabs button { font-size: 16px; border-radius: 12px 12px 0 0; }
+    .tabs span { display: block; }
+    .selectors { flex-direction: column; align-items: stretch; }
+    .cards { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #services > div:not(.tabs) { padding: 10px; }
+    .cards b { font-size: 16px; }
+    .cards span { padding: 0 6px; }
+    .hero img { border-radius: 14px; }
+}

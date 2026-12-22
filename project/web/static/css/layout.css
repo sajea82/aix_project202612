@@ -1,0 +1,59 @@
+@font-face {
+    font-family: Pretendard;
+    src: url('../fonts/Pretendard-Regular.woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: Pretendard;
+    src: url('../fonts/Pretendard-Bold.woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+body {
+    --green: #008344;
+    font: 16px/1.5 Pretendard, sans-serif;
+    color: #101718;
+    word-break: keep-all;
+}
+.wrap { width: min(1550px, 95%); margin: auto; }
+button, input, select { font: inherit; border: 0; background: none; color: inherit; padding: 0; }
+button:enabled { cursor: pointer; }
+:disabled { cursor: not-allowed; opacity: 1; }
+svg { width: 1.25em; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+header, nav, .account, .logo, .account button, footer .wrap { display: flex; align-items: center; }
+header.wrap { justify-content: space-between; padding: 17px 1%; border-bottom: 1px solid #e2e8eb; margin-bottom: 18px; }
+.logo { color: #005b3c; font-size: clamp(24px, 2.1vw, 34px); font-weight: bold; letter-spacing: -1px; gap: 10px; }
+.logo svg { width: 1.4em; stroke-width: 6; }
+nav { gap: clamp(22px, 4vw, 68px); font-size: clamp(18px, 1.45vw, 23px); font-weight: bold; }
+nav a:hover { color: var(--green); }
+.account { gap: 12px; }
+.account button {
+    gap: 7px;
+    padding: 6px 15px;
+    border: 1px solid var(--green);
+    border-radius: 30px;
+    font-weight: bold;
+}
+.account button:first-child svg { color: var(--green); }
+.account button:last-child { color: white; background: var(--green); }
+footer { margin: 26px auto 14px; width: min(1550px, 95%); background: #00543f; border-radius: 16px; color: white; }
+footer .wrap { flex-wrap: wrap; gap: 16px; padding: 10px 0; }
+footer button + button { border-left: 1px solid #ffffff80; padding-left: 16px; }
+footer strong, footer b { font-size: 23px; }
+footer span { margin-left: auto; }
+@media (max-width: 1000px) {
+    header { flex-wrap: wrap; gap: 14px; }
+    nav { width: 100%; order: 1; justify-content: space-between; gap: 4px; font-size: clamp(14px, 4vw, 18px); }
+    footer .wrap { gap: 10px; font-size: 14px; }
+    footer strong, footer span { width: 100%; }
+    footer button + button { border: 0; padding: 0; }
+}
+@media (max-width: 550px) {
+    .logo { font-size: 20px; gap: 4px; }
+    .account { gap: 5px; }
+    .account button { font-size: 14px; padding: 5px 8px; gap: 3px; }
+}
+@media (max-width: 370px) {
+    .account svg { display: none; }
+    nav { flex-wrap: wrap; }
+}

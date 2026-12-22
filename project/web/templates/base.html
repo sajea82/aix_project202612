@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>모두의 복지</title>
+    <link rel="stylesheet" href="{% static 'css/reset.css' %}">
+    <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+    <link rel="stylesheet" href="{% static 'css/content.css' %}">
+    <script defer src="{% static 'js/common.js' %}"></script>
+</head>
+<body id="top">
+    <header class="wrap">
+        <a class="logo" href="{% url 'index' %}">
+            <svg viewBox="0 0 48 42" aria-hidden="true">
+                <path stroke="#ffc400" d="M6 24C-4 8 13-4 24 9C35-4 52 8 42 24M19 18L24 22L29 18"/>
+                <path stroke="#009850" d="M6 24Q14 34 24 39Q34 34 42 24"/>
+            </svg>
+            모두의 복지
+        </a>
+        <nav aria-label="주 메뉴">
+            <a href="#top" aria-current="page">홈</a>
+            <a href="#services">복지서비스</a>
+            <a href="#search" data-search="direct">직접 검색</a>
+            <a href="#search" data-search="ai">맞춤검색</a>
+            <a href="#guide">이용안내</a>
+        </nav>
+        <div class="account">
+            <button disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 21v-2c0-7 18-7 18 0v2Z"/></svg>로그인</button>
+            <button disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 21v-2c0-7 18-7 18 0v2Z"/></svg>마이페이지</button>
+        </div>
+    </header>
+    <main class="wrap">{% block content %}{% endblock %}</main>
+    <footer>
+        <div class="wrap">
+            <strong>모두의 복지</strong>
+            <button disabled>이용약관</button>
+            <button disabled>개인정보처리방침</button>
+            <button disabled>저작권정책</button>
+            <button disabled>사이트맵</button>
+            <span>상담문의 <b>129</b> (보건복지상담센터)</span>
+        </div>
+    </footer>
+</body>
+</html>
