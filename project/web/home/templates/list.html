@@ -1,0 +1,89 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} | 복지 목록 | 모두의 복지</title>
+    <link rel="stylesheet" href="{% static 'css/home-utilities.css' %}">
+    <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+    <link rel="stylesheet" href="{% static 'css/list.css' %}">
+    <script defer src="{% static 'js/list.js' %}"></script>
+</head>
+<body class="ebook-stage">
+    <div class="ebook-bg-art ebook-bg-themed" style="background-image:url('{% static background %}')" aria-hidden="true"></div>
+    <div class="ebook-layout">
+        <aside class="ebook-toc" id="toc" aria-label="복지 안내서 목차">
+            <div class="ebook-toc-head">
+                <div class="ebook-toc-head-top">
+                    ☰ 목차 안내
+                    <button id="close" aria-label="목차 닫기">✕</button>
+                </div>
+            </div>
+            <div class="ebook-toc-mode">
+                {% if not all_items %}
+                <a class="active" href="#items">{{ title }} ({{ items|length }})</a>
+                {% endif %}
+                <a href="{% url 'service_list' %}" {% if all_items %}class="active"{% endif %}>전국 전체 ({{ total }})</a>
+            </div>
+            <div class="ebook-toc-list">
+                {% for item in items %}
+                <a class="ebook-toc-item" href="#{{ item.id }}">
+                    <span class="ebook-toc-no">{{ forloop.counter|stringformat:"02d" }}</span>
+                    <span class="ebook-toc-title">{% if item.scope == '숨은혜택' %}★ {% endif %}{{ item.title }}</span>
+                </a>
+                {% empty %}
+                <p class="p-4">검색 결과가 없습니다.</p>
+                {% endfor %}
+            </div>
+        </aside>
+        <main class="ebook-main">
+            <div class="actions">
+                <button id="open" aria-controls="toc">☰ 목차 열기</button>
+                <a href="{% url 'index' %}">← 25개 카테고리 메인</a>
+            </div>
+            {% if category %}
+            <article class="book-hardcover is-front" id="cover">
+                <div class="book-cover-accent-bar"></div>
+                <div class="book-hardcover-frame">
+                    <div>
+                        <div class="edition"><span>📘 2026 대한민국 전국 복지혜택 안내서</span>표지 · 첫장</div>
+                        <p class="subtitle">{{ subtitle }}</p>
+                        <h1>{{ title }}</h1>
+                        <p>{{ notice }}</p>
+                        <div class="book-cover-meta-grid">
+                            <div class="book-cover-meta-item">
+                                <span class="book-cover-meta-label">수록 안내</span>
+                                <span class="book-cover-meta-val">총 {{ items|length }}건</span>
+                            </div>
+                            <div class="book-cover-meta-item">
+                                <span class="book-cover-meta-label">자료 구분</span>
+                                <span class="book-cover-meta-val">화면 확인용 예시</span>
+                            </div>
+                        </div>
+                    </div>
+                    <a class="unfold" href="#items">📖 복지 목록 펼치기 →</a>
+                </div>
+            </article>
+            {% endif %}
+            <section id="items" tabindex="-1" {% if category %}hidden{% endif %}>
+                {% if category %}<a href="#cover" class="back">← 표지</a>{% endif %}
+                <h1>{{ title }} <span>({{ items|length }}건)</span></h1>
+                <p>{{ notice }}</p>
+                <div class="cards">
+                    {% for item in items %}
+                    <a class="service" href="#{{ item.id }}" id="{{ item.id }}">
+                        <span>{{ forloop.counter|stringformat:"02d" }}{% if item.scope == '숨은혜택' %} · ★ 숨은혜택{% endif %}</span>
+                        <strong>{{ item.title }}</strong>
+                        <p>{{ item.highlight }}</p>
+                        <small>상세정보 준비 중</small>
+                    </a>
+                    {% empty %}
+                    <p>검색 결과가 없습니다. 다른 검색어를 입력해 주세요.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

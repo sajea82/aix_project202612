@@ -5,12 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>모두의 복지</title>
-    <link rel="stylesheet" href="{% static 'css/reset.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-utilities.css' %}">
     <link rel="stylesheet" href="{% static 'css/layout.css' %}">
     <link rel="stylesheet" href="{% static 'css/content.css' %}">
     <script defer src="{% static 'js/common.js' %}"></script>
 </head>
-<body id="top">
+<body class="min-h-screen flex flex-col beige-pastel-bg">
     <header class="wrap">
         <a class="logo" href="{% url 'index' %}">
             <svg viewBox="0 0 48 42" aria-hidden="true">
@@ -19,19 +19,12 @@
             </svg>
             모두의 복지
         </a>
-        <nav aria-label="주 메뉴">
-            <a href="#top" aria-current="page">홈</a>
-            <a href="#services">복지서비스</a>
-            <a href="#search" data-search="direct">직접 검색</a>
-            <a href="#search" data-search="ai">맞춤검색</a>
-            <a href="#guide">이용안내</a>
-        </nav>
         <div class="account">
             <button disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 21v-2c0-7 18-7 18 0v2Z"/></svg>로그인</button>
             <button disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 21v-2c0-7 18-7 18 0v2Z"/></svg>마이페이지</button>
         </div>
     </header>
-    <main class="wrap">{% block content %}{% endblock %}</main>
+    <main id="appRoot" class="flex-1">{% block content %}{% endblock %}</main>
     <footer>
         <div class="wrap">
             <strong>모두의 복지</strong>

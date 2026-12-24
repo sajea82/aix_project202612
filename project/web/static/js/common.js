@@ -11,16 +11,3 @@ function selectTab(selected) {
 for (const button of document.querySelectorAll('.tabs button')) {
     button.addEventListener('click', () => selectTab(button));
 }
-
-// 상단 검색 메뉴에서도 같은 탭을 사용한다.
-for (const link of document.querySelectorAll('[data-search]')) {
-    link.addEventListener('click', () => selectTab(document.getElementById(link.dataset.search)));
-}
-
-for (const button of document.querySelectorAll('.more')) {
-    button.addEventListener('click', () => {
-        const expanded = button.previousElementSibling.classList.toggle('expanded');
-        button.setAttribute('aria-expanded', expanded);
-        button.textContent = expanded ? '접기 −' : '더보기 ＋';
-    });
-}

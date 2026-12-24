@@ -2,60 +2,91 @@
 {% load static %}
 
 {% block content %}
-<div class="columns">
-    <div class="primary">
-        <section class="hero">
-            <img src="{% static 'images/03-banner_uri.jpg' %}" alt="">
-            <div>
-                <h1>대한민국 모든 시민에게 힘이 되는<strong>복지서비스</strong></h1>
-            </div>
-        </section>
-
-        <section id="services" aria-label="복지서비스 분류">
-            <div class="tabs">
-                <button aria-controls="group1" aria-pressed="true">생애주기별 <span>복지서비스</span></button>
-                <button aria-controls="group2" aria-pressed="false">지원 분야별 <span>복지서비스</span></button>
-                <button aria-controls="region" aria-pressed="false">지역별 <span>복지서비스</span></button>
-            </div>
-            {% for title, items in sections|slice:":2" %}
-            <div id="group{{ forloop.counter }}" {% if not forloop.first %}hidden{% endif %}>
-                <ul class="cards">
-                    {% for label, image in items %}
-                    <li>
-                        <b><span>{{ forloop.counter|stringformat:"02d" }}</span> {{ label }}</b>
-                        <img src="{% static image %}" alt="">
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% if items|length > 6 %}
-                <button class="more" aria-expanded="false">더보기 ＋</button>
-                {% endif %}
-            </div>
-            {% endfor %}
-            <div id="region" hidden>
-                <p>시·도를 먼저 선택한 후 시·군·구를 선택하는 방식입니다.</p>
-                <div class="selectors">
-                    <label>시·도<select disabled><option>시·도 선택</option></select></label>
-                    <label>시·군·구<select disabled><option>시·군·구 선택</option></select></label>
-                    <button disabled>우리 지역 복지서비스 찾기</button>
+<div class="hero-banner-wrap hero-banner-extended">
+    <img src="{% static 'images/03-banner_uri.jpg' %}"
+    alt="대한민국 모든 시민이 함께하는 따뜻한 봄날 마을 풍경 일러스트"
+    class="hero-bg-img">
+    <header class="hero-banner-title-overlay">
+        <div class="mb-3 sm:mb-4">
+            <span class="inline-block text-2xl sm:text-3xl md:text-[36px] leading-none tracking-normal select-none"
+                style="font-family:'Nanum Brush Script','AppleMyungjo','Batang',cursive,serif; background:linear-gradient(90deg,#0ea5e9 0%,#1d4ed8 32%,#0f172a 55%,#1e3a8a 78%,#0284c7 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; filter:drop-shadow(0 1px 4px rgba(255,255,255,0.95));">
+                함께 누리는 시민, 웃는 대한민국
+            </span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl md:text-[38px] font-medium text-slate-900 leading-tight tracking-tight break-keep">
+            대한민국 모든 시민에게 힘이 되는
+            <strong class="block text-3xl sm:text-5xl md:text-[50px] font-black text-[#33449c] mt-2 leading-tight tracking-tight">생애주기별 맞춤형 복지서비스</strong>
+        </h1>
+    </header>
+</div>
+<div class="home-columns mt-4">
+    <div class="max-w-4xl mx-auto px-4 space-y-8 sm:space-y-10">
+        {% for section in sections %}
+        {% if section.image %}
+        <a href="{% url 'service_list' %}?category={{ forloop.counter }}-all" class="block gw-section-card gw-sec{{ forloop.counter }} px-5 pt-5 pb-0 sm:px-7 sm:pt-7 sm:pb-0 relative overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 relative z-10">
+                <div class="pb-5 sm:pb-7">
+                    <div class="flex items-baseline gap-3 sm:gap-4 mb-2">
+                        <span class="gw-sec-title gw-num-shadow text-4xl sm:text-5xl font-black leading-none">{{ forloop.counter }}</span>
+                        <h2 class="gw-sec-title gw-num-shadow text-2xl sm:text-4xl font-extrabold tracking-tight">
+                            {{ section.title }} <span class="text-slate-900">복지서비스</span>
+                        </h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-700 font-medium max-w-md pl-1 sm:pl-12 mb-3">{{ section.description }}</p>
+                    <div class="pl-1 sm:pl-12">
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 text-xs sm:text-sm font-extrabold text-slate-900 shadow-sm border border-white">
+                            {{ section.sample_count }}개 핵심 복지 바로보기 <svg class="gw-sec-title w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+                        </span>
+                    </div>
                 </div>
-                <small>행정구역 선택과 지역별 검색을 준비하고 있습니다.</small>
+                <div class="flex justify-end sm:justify-end shrink-0 -mb-0.5">
+                    <img src="{% static section.image %}" alt="" class="h-28 sm:h-36 md:h-40 w-auto object-contain select-none pointer-events-none drop-shadow-sm">
+                </div>
+            </div>
+        </a>
+        {% else %}
+        <section class="gw-section-card gw-sec{{ forloop.counter }} p-5 sm:p-7">
+            <div class="mb-4 sm:mb-5">
+                <div class="flex items-baseline gap-3 sm:gap-4 mb-1.5">
+                    <span class="gw-sec-title gw-num-shadow text-4xl sm:text-5xl font-black leading-none">{{ forloop.counter }}</span>
+                    <h2 class="gw-sec-title gw-num-shadow text-2xl sm:text-4xl font-extrabold tracking-tight">
+                        {{ section.title }} <span class="text-slate-900">복지서비스</span>
+                    </h2>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 font-medium pl-1 sm:pl-12">{{ section.description }}</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+                {% for label, image in section.items %}
+                    <a href="{% url 'service_list' %}?category={{ forloop.parentloop.counter }}-{{ forloop.counter }}" class="gw-sub-tile pt-3.5 pl-3.5 pr-2 pb-0 sm:pt-4 sm:pl-4 sm:pr-2.5 sm:pb-0 text-left relative overflow-hidden min-h-[126px] sm:min-h-[144px] flex flex-col justify-between group">
+                        <div class="relative z-10 pr-20 sm:pr-24">
+                            <div class="flex items-baseline gap-1.5 sm:gap-2">
+                                <span class="text-base sm:text-lg font-black leading-none shrink-0" style="color:{{ section.accent }}">{{ forloop.counter|stringformat:"02d" }}</span>
+                                <span class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug break-keep transition">{{ label }}</span>
+                            </div>
+                        </div>
+                        <div class="relative z-10 pb-3 sm:pb-3.5 flex items-center">
+                        </div>
+                        <img src="{% static image %}" alt=""
+                        class="absolute bottom-0 right-1.5 sm:right-2 h-[84px] sm:h-[104px] max-w-[54%] object-contain object-bottom select-none pointer-events-none transition-transform duration-200">
+                    </a>
+                {% endfor %}
             </div>
         </section>
+        {% endif %}
+        {% endfor %}
     </div>
-
     <aside id="search">
         <h2><span class="lens" aria-hidden="true"></span>복지서비스 검색</h2>
         <div class="tabs">
-            <button id="direct" aria-controls="keyword" aria-pressed="true">직접 검색</button>
-            <button id="ai" aria-controls="custom" aria-pressed="false">AI 맞춤검색</button>
+            <button id="direct" aria-controls="keyword" aria-pressed="true">간단 검색</button>
+            <button id="ai" aria-controls="custom" aria-pressed="false">AI 맞춤 검색</button>
         </div>
         <div id="keyword">
             <p>찾고 싶은 복지서비스를 검색하세요.</p>
-            <div class="field">
-                <input type="search" aria-label="검색어" placeholder="복지서비스 검색어 입력" disabled>
-                <button disabled aria-label="검색"><span class="lens" aria-hidden="true"></span></button>
-            </div>
+            <form class="field" action="{% url 'service_list' %}">
+                <input type="search" name="q" maxlength="80" required aria-label="검색어" placeholder="검색어 입력" autocomplete="off">
+                <button type="submit">검색</button>
+            </form>
             <h3><span class="lens" aria-hidden="true"></span>추천 검색어</h3>
             <ul class="tags">
                 <li>#기초생활보장</li><li>#주거지원</li><li>#양육수당</li>
@@ -63,15 +94,11 @@
             </ul>
         </div>
         <div id="custom" hidden>
-            <p>나에게 맞는 복지서비스를 찾는 맞춤검색을 준비하고 있습니다.</p>
+            <form action="{% url 'service_list' %}">
+                <button name="mode" value="ai">AI 검색 시작</button>
+            </form>
         </div>
-        <small>검색 기능 준비 중</small>
+        <small>화면 확인용 예시</small>
     </aside>
-</div>
-
-<div class="info">
-    <section><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h5l13-6v16L8 14H3ZM8 14l2 7H7l-2-7"/></svg>공지사항</h2><p>등록된 공지사항이 없습니다.</p></section>
-    <section id="faq"><h2><span aria-hidden="true">?</span>자주 묻는 질문(FAQ)</h2><p>답변을 준비하고 있습니다.</p></section>
-    <section id="guide"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 2 2 5v15q5-3 10 0q5-3 10 0V5Q17 2 12 6v14"/></svg>이용안내</h2><p>복지서비스 탭을 선택하면 분류별 항목을 볼 수 있습니다.</p></section>
 </div>
 {% endblock %}
