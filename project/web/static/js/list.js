@@ -8,15 +8,19 @@ const getEbookList = () => listItems;
 const getActiveEbookList = getEbookList;
 const expanded = new Set();
 const narrowPage = matchMedia('(max-width: 720px)');
+const returnIndex = listItems.findIndex(item =>
+  location.hash === '#' + item.id || location.hash === '#' + item.id + '-single');
+const single = returnIndex >= 0 && location.hash.endsWith('-single');
 const state = {
 view: 'category', coverAnim: '',
-ebookIndex: root.dataset.category ? -1 : 0,
+ebookIndex: returnIndex < 0 ? (root.dataset.category ? -1 : 0)
+  : (single || narrowPage.matches ? returnIndex : returnIndex - returnIndex % 2),
 ebookTocOpen: window.innerWidth >= 860,
 ebookZoom: 100,
 ebookShowThumbs: false,
 ebookSpeaking: false,
 flipDir: '', // '' | 'next' | 'prev'
-flipSpread: true, // true: 양면 펼침 책 보기 (기본값), false: 1쪽 크게 보기
+flipSpread: !single,
 flipSound: true, // 책 넘김 사운드
 flipAuto: false,
 };
@@ -461,139 +465,21 @@ inRightHtml: newRight ? newRight.outerHTML : ''
 _flipBusy = false;
 });
 }
-function inferLegalBasis(item) {
-const t = `${item.title || ''} ${item.shortSummary || ''}`;
-if (/기초생활|생계급여|주거급여|교육급여/.test(t)) return '국민기초생활 보장법 · 사회보장급여법';
-if (/긴급복지/.test(t)) return '긴급복지지원법 제5조·제9조';
-if (/재난적 의료비/.test(t)) return '재난적의료비 지원에 관한 법률';
-if (/근로장려금|자녀장려금/.test(t)) return '조세특례제한법 제100조의2';
-if (/기초연금/.test(t)) return '기초연금법 제3조·제5조';
-if (/부모급여|아동수당|첫만남/.test(t)) return '아동수당법 · 저출산·고령사회기본법';
-if (/에너지바우처/.test(t)) return '에너지법 제16조의2';
-if (/전기요금|도시가스|통신/.test(t)) return '전기사업법 · 도시가스사업법 · 전기통신사업법';
-if (/수도|하수도/.test(t)) return '전국 시·군·구 수도급수·하수도 사용 조례';
-if (/장기요양|노인맞춤|노인일자리/.test(t)) return '노인장기요양보험법 · 노인복지법';
-if (/청년월세|전세보증/.test(t)) return '주거기본법 · 청년기본법';
-if (/보훈|국가유공/.test(t)) return '국가유공자 등 예우 및 지원에 관한 법률';
-if (/장애인/.test(t)) return '장애인복지법 · 장애인연금법 · 장애인활동 지원법';
-if (/한부모/.test(t)) return '한부모가족지원법 제12조';
-if (/문화누리/.test(t)) return '문화예술진흥법 제15조의4';
-if (/내일배움|취업지원/.test(t)) return '국민 평생 직업능력 개발법 · 구직자 취업촉진법';
-return '사회보장급여의 이용·제공 및 수급권자 발굴에 관한 법률';
-}
-function getReal2026WelfareFacts(s) {
-const title = (s.title || '').trim();
-const highlight = s.benefitHighlight || s.highlight || '';
-const benefit = s.benefitDetail || s.benefit || '';
-const target = s.targetSummary || s.target || '';
-const criteria = s.criteria || (s.eligibilities ? s.eligibilities.join(' · ') : '소득·재산·가구 유형별 공적자료 심사');
-const apply = s.applyChannels || s.howToApply || '거주지 읍·면·동 행정복지센터 방문 또는 복지로(bokjiro.go.kr)·정부24(gov.kr) 온라인 신청';
-const agency = s.agency || s.department || '보건복지부 · 전국 읍면동 행정복지센터';
-const phone = s.contactInfo || (s.phone ? `${s.department || '담당기관'} · ☎ ${s.phone}` : '보건복지상담센터 ☎ 129');
-const legal = (s.sourceMeta && s.sourceMeta.legalBasis) ? s.sourceMeta.legalBasis : (typeof inferLegalBasis === 'function' ? inferLegalBasis({ title, shortSummary: s.shortSummary || s.summary || '' }) : '사회보장급여의 이용·제공 및 수급권자 발굴에 관한 법률');
-
-// Authentic 2026 Republic of Korea statutory figures by benefit type
-let payoutMethod = '신청인 본인 명의 계좌 매월 정기 현금 지급 (또는 바우처·요금 자동감면)';
-let incomeDetail = '2026년 확정 기준 중위소득(1인 2,564,238원 · 2인 4,199,292원 · 3인 5,359,036원 · 4인 6,494,738원)을 기준으로 가구 소득평가액과 재산의 소득환산액을 합산한 소득인정액을 행복e음 공적자료로 자동 산정합니다.';
-let docsList = (s.docs && s.docs.length) ? s.docs : [
-'신청인 신분증 (주민등록증·운전면허증·모바일 신분증)',
-'사회보장급여 신청서 (행정복지센터 비치 또는 복지로 온라인 작성)',
-'소득·재산·금융정보 등 제공 동의서 (가구원 서명)',
-'본인 명의 지급 계좌 통장 사본 (압류방지 행복지킴이통장 가능)',
-'가족관계증명서·임대차계약서 등 자격 증빙 (행정정보 공동이용 동의 시 생략 가능)'
-];
-let overlapRule = '타 법령에 따라 동일 목적의 국고보조금을 이미 수령 중인 경우 중복 지급이 제한될 수 있으며, 기초생활보장·지자체 감면 등 상호 보완 급여는 중복 수혜가 가능합니다.';
-let scheduleNote = '접수 후 통상 14~30일 이내 심사·결정 통지(긴급복지 등 위기가구는 48시간 이내 선지원 후조사). 결정에 이의가 있을 경우 통지서를 받은 날로부터 90일 이내 처분청에 이의신청 가능.';
-
-if (/수도요금|상·하수도/.test(title)) {
-payoutMethod = '관할 수도사업소 전산 등록 후 익월 상·하수도 요금 고지서에서 매월 자동 감면';
-incomeDetail = '기초생활수급자(생계·의료급여) 또는 만 18세 미만 다자녀(2자녀 이상) 가구 기준 적용. 수전번호(고객번호)와 세대주 주소 일치 여부를 확인합니다.';
-overlapRule = '지자체 상·하수도 요금 감면(수급자·다자녀·장애인·독립유공자) 간 중복 적용은 불가하며 감면 폭이 가장 큰 1개 항목을 선택 적용합니다.';
-} else if (/전기요금|도시가스|에너지바우처|통신/.test(title)) {
-payoutMethod = /바우처/.test(title)
-? '하절기(7~9월) 전기요금 고지서 자동 차감 · 동절기(10~익년 5월) 국민행복카드 결제 또는 요금 차감'
-: '한국전력(☎123)·도시가스사·통신사 전산 연동 후 매월 청구 요금에서 자동 할인';
-incomeDetail = '기초생활수급자(생계·의료·주거·교육), 차상위계층, 등록장애인, 다자녀·대가족, 기초연금 수급자 등 자격별 월 정액 또는 정률 감면 한도를 적용합니다.';
-overlapRule = '전기·가스·통신 복지할인은 각각 별도 항목으로 모두 동시 중복 수혜가 가능합니다(단, 에너지바우처와 등유바우처·연탄쿠폰은 동절기 중복 제한).';
-} else if (/기초생활보장/.test(title)) {
-payoutMethod = '생계급여 매월 20일 본인(또는 행복지킴이) 계좌 입금 · 의료급여 병원 진료 시 본인부담 경감 · 주거급여 매월 20일 임차료 지급 · 교육급여 연 1회 바우처 지급';
-incomeDetail = '2026년 기준 중위소득 대비 생계급여 32%(1인 820,556원·4인 2,078,316원), 의료급여 40%(1인 1,025,695원), 주거급여 48%(1인 1,230,834원), 교육급여 50%(1인 1,282,119원) 이하 가구 지원.';
-overlapRule = '생계·의료·주거·교육 4대 급여는 가구 소득인정액 구간에 따라 통합 맞춤형으로 동시 수급하며, 전기·가스·수도·통신 6대 공공요금 감면까지 일괄 연계됩니다.';
-} else if (/긴급복지/.test(title)) {
-payoutMethod = '위기 상황 확인 즉시 48시간~72시간 이내 생계지원금 계좌 선지급 · 의료비 병원 직접 지급 후 사후 적정성 조사';
-incomeDetail = '2026년 기준 중위소득 75% 이하(1인 1,923,178원·4인 4,871,053원) + 일반재산 대도시 2.41억·중소도시 1.52억·농어촌 1.30억 이하 + 금융재산 600만 원 이하(주거지원은 800만 원 이하).';
-overlapRule = '국민기초생활보장 생계급여 등 타 법률에 따라 동일한 내용의 구호를 받고 있는 경우 중복 지원이 제한됩니다.';
-} else if (/기초연금/.test(title)) {
-payoutMethod = '매월 25일(주말·공휴일 시 직전 영업일) 어르신 본인 명의 계좌로 현금 정기 입금';
-incomeDetail = '만 65세 이상 대한민국 국적·국내 거주 어르신 중 소득인정액이 보건복지부 고시 선정기준액 이하인 가구(소득하위 70%). 국민연금 수령액·부부감액(20%)에 따라 최종 지급액 산정.';
-overlapRule = '공무원·사학·군인·별정우체국 직역연금 수급권자 및 그 배우자는 원칙적으로 제외되며, 노인일자리·장기요양·통신비 감면과는 중복 수혜 가능합니다.';
-} else if (/부모급여|첫만남|아동수당|아이돌봄|임신|신생아/.test(title)) {
-payoutMethod = '매월 25일(아동수당·부모급여) 본인 계좌 현금 입금 · 첫만남이용권 국민행복카드 포인트 바우처 지급 · 아이돌봄 정부지원금 자동 차감';
-incomeDetail = '부모급여(만 0세 월 100만 원·만 1세 월 50만 원)·첫만남이용권(첫째 200만·둘째 이상 300만 원)·아동수당(월 10만 원)은 소득·재산 무관 보편 지급. 아이돌봄서비스는 기준 중위소득 250% 이하 차등 지원.';
-overlapRule = '부모급여와 어린이집 보육료는 차액만 현금 지급되며, 첫만남이용권·아동수당·지자체 출산축하금은 모두 중복 수혜 가능합니다.';
-} else if (/청년월세|청년내일저축|국민취업/.test(title)) {
-payoutMethod = '매월 25일 청년 본인 계좌로 월세 현금 지급(최대 24개월·480만 원) 또는 저축계좌 정부 근로소득장려금 매칭 적립 / 구직촉진수당 월 50만 원 지급';
-incomeDetail = '청년 본인 가구 소득·재산 및 원가구 소득 기준을 복지로·고용24에서 자동 검증합니다. 청년월세는 만 19~34세 무주택 청년(임차보증금 5천만 원·월세 70만 원 이하) 대상.';
-overlapRule = '주거급여 수급자는 주거급여액을 차감한 금액만 지원되며, 지자체 자체 청년월세와 국토부 청년월세는 동일 기간 중복 수급 불가.';
-} else if (/근로장려금|자녀장려금/.test(title)) {
-payoutMethod = '국세청 홈택스·손택스 심사 완료 후 정기신청분 8~9월, 반기신청분 12월·6월 본인 계좌 현금 일괄 환급';
-incomeDetail = '부부합산 연간 총소득 기준 단독 2,200만 원(최대 165만 원)·홑벌이 3,200만 원(최대 285만 원)·맞벌이 4,400만 원(최대 330만 원) 미만 + 가구원 재산 합계 2억 4,000만 원 미만(1.7억 이상 시 50% 감액). 자녀장려금은 부부합산 7,000만 원 미만 자녀 1인당 최대 100만 원.';
-overlapRule = '기초생활 생계급여 수급자도 근로소득이 있으면 근로장려금 신청 가능하며, 자녀장려금은 생계급여 수급 여부와 별도로 자녀세액공제와 중복 공제 불가.';
-} else if (/장애인연금|노인장기요양|노인맞춤돌봄|치매|재난적 의료비|마음투자/.test(title)) {
-payoutMethod = /장기요양/.test(title)
-? '국민건강보험공단 등급 판정(1~5등급·인지지원등급) 후 방문요양·주야간보호·복지용구(연 160만 원 한도) 이용 시 국비 85~100% 자동 지원'
-: /맞춤돌봄/.test(title)
-? '거주지 수행기관 생활지원사가 정기 방문·안부전화·가사지원·안전확인을 전액 무료로 직접 제공'
-: '매월 20일 장애인연금 계좌 지급 / 마투자·재난적 의료비는 지정 기관 이용 시 본인부담금 경감 또는 사후 계좌 환급';
-incomeDetail = /장기요양/.test(title)
-? '소득·재산과 무관하게 만 65세 이상 또는 65세 미만 노인성 질병(치매·뇌혈관질환·파킨슨병 등)으로 6개월 이상 혼자 일상이 어려운 분 신청 가능(기초수급자 본인부담 0%, 차상위·저소득 40~60% 추가 경감).'
-: /맞춤돌봄/.test(title)
-? '만 65세 이상 국민기초생활수급자·차상위계층·기초연금 수급자 중 독거·조손·고령부부 가구 등 돌봄이 필요한 어르신 대상.'
-: '장애인연금(만 18세 이상 중증장애인 소득하위 70%), 재난적 의료비(기준 중위소득 100% 이하 의료비 본인부담 10% 초과 시 최대 80%·연 5,000만 원 한도) 등 공적자료 기반 심사.';
-overlapRule = '건강보험 본인부담상한제 환급금 및 민간 실손보험 수령액은 재난적 의료비 산정 시 차감되며, 노인맞춤돌봄과 노인장기요양등급자는 중복 이용이 제한됩니다(기초연금·통신감면과는 중복 가능).';
-} else if (/전세보증금|안심전세|보증료/.test(title)) {
-payoutMethod = '지자체 심사 완료 후 신청인 본인 계좌로 실제 납부한 전세보증금 반환보증 보증료 전액(최대 30만~40만 원 한도) 현금 환급';
-incomeDetail = '전국 무주택 임차인 중 임차보증금 3억 원 이하, 연소득 청년(만 19~39세) 5,000만 원·일반 6,000만 원·신혼부부 합산 7,500만 원 이하(HUG·HF·SGI 보증 가입자).';
-overlapRule = '타 지자체 전세보증료 지원과 중복 수혜 불가(생애 1회 또는 보증 갱신 시 기준 확인). 청년월세·버팀목 전세대출과는 중복 가능합니다.';
-} else if (/일상돌봄|병원 안심동행|병원동행/.test(title)) {
-payoutMethod = '국민행복카드 바우처 포인트 매월 자동 충전(재가돌봄·가사 월 12~72시간) 또는 병원 안심동행 매니저 배정 후 이용 요금 차감';
-incomeDetail = '질병·부상·고립 등으로 혼자 일상생활이 어려운 청·중장년(19~64세), 가족돌봄청년(9~39세), 거동 불편 어르신·1인가구. 소득 제한 없이 누구나 신청 가능(기초·차상위 본인부담 무료~면제, 중위소득별 차등 부담).';
-overlapRule = '노인장기요양·장애인활동지원 등 유사 국가 돌봄서비스 수급자는 기본 돌봄 중복이 제한되나, 병원 동행·식사영양 등 특화서비스는 지자체 기준에 따라 이용 가능합니다.';
-} else if (/본인부담상한|환급금/.test(title)) {
-payoutMethod = '국민건강보험공단(☎1577-1000)에서 매년 8월경 대상자 안내문 발송 후 정부24·The건강보험 앱·전화 신청 시 본인 계좌로 초과금 전액 현금 환급';
-incomeDetail = '건강보험 가입자 누구나 연간 건강보험 급여 본인부담 총액이 소득분위별 상한액(1분위 약 89만 원 ~ 10분위 약 826만 원)을 초과하면 자동 대상자 선정(비급여·선별급여·임플란트·상급병실료 제외).';
-overlapRule = '지급 안내일로부터 3년 이내 미청구 시 소멸되므로 반드시 신청해야 하며, 실손보험 가입자는 약관에 따라 환급분 정산 여부를 확인하세요.';
-} else if (/문화누리/.test(title)) {
-payoutMethod = '문화누리카드(농협카드)에 연간 지원금 자동 충전(전년도 3만 원 이상 이용·자격 유지 시 별도 신청 없이 자동 재충전)';
-incomeDetail = '만 6세 이상 기초생활수급자 및 차상위계층 전원(소득 추가 심사 없이 자격 확인만으로 1인당 연간 지원금 지급, 세대 내 카드 합산 사용 가능).';
-overlapRule = '기초생활급여·기초연금·에너지바우처 등 모든 복지급여와 100% 중복 수혜 가능하며, 전국 3만여 문화·여행·체육·기차(KTX·SRT)·시외버스 가맹점에서 사용 가능합니다.';
-} else if (/정부양곡|나라미/.test(title)) {
-payoutMethod = '매월 거주지 읍·면·동 행정복지센터 또는 복지로 신청 후 익월 초 가정 문 앞까지 무료 택배 배송(본인부담금은 계좌 자동이체 또는 생계급여 공제)';
-incomeDetail = '기초생활수급자(생계·의료급여는 10kg당 약 90% 할인, 주거·교육급여 및 차상위계층은 약 60% 할인) 대상, 가구원 1인당 월 10kg 한도 신청 가능.';
-overlapRule = '기초생활보장 급여 및 에너지바우처·각종 요금 감면과 모두 중복 수혜 가능하며, 매월 1~10일경(지자체별 마감일 상이) 신청 시 다음 달 초 배송됩니다.';
-} else if (/K-패스|대중교통|기후동행/.test(title)) {
-payoutMethod = '전국 시내버스·마을버스·지하철·신분당선·GTX 월 15회 이상(최대 60회) 이용 시 익월 결제 계좌 환급 또는 카드 대금 자동 차감';
-incomeDetail = '만 19세 이상 전국 시민 누구나 소득 무관 가입 가능 — 일반 20% · 청년(만 19~34세) 30% · 저소득층(기초·차상위) 53% · 다자녀(2자녀 30%, 3자녀 이상 50%) 환급.';
-overlapRule = '지자체별 추가 환급(경기 The경기패스·인천 I-패스·부산 동백패스 등)은 K-패스 카드 등록 시 주소지 기준으로 자동 연계 적용됩니다.';
-} else if (/내일배움/.test(title)) {
-payoutMethod = '고용24(work24.go.kr)에서 카드 발급 후 국비 훈련과정 수강 시 5년간 300만~500만 원 훈련비 자동 차감 + 140시간 이상 과정 출석률 80% 이상 시 월 최대 11.6만 원 훈련장려금 계좌 지급';
-incomeDetail = '대한민국 국민 누구나 신청 가능(제외: 현직 공무원·사립학교 교직원·만 75세 이상·연매출 4억 이상 자영업자·월임금 300만 원 이상 대기업 근로자 등 일부). 기초수급자·차상위·국민취업지원제도 참여자는 자부담 0% 전액 국비.';
-overlapRule = '국민취업지원제도·청년내일저축계좌·K-패스 등 타 복지·고용 지원과 중복 수혜 가능하며, 온라인·오프라인 IT·요양보호사·간호조무사·조리 등 전국 훈련기관에서 바로 사용할 수 있습니다.';
-} else if (/임플란트|틀니/.test(title)) {
-payoutMethod = '전국 모든 치과 병·의원 방문 시 별도 서류 없이 병원에서 건강보험 자격 확인 후 진료비의 70%를 건강보험에서 즉시 지원(본인부담 30%만 결제)';
-incomeDetail = '만 65세 이상 건강보험 가입자(치아가 일부 남은 경우 임플란트 평생 2개, 완전·부분 틀니 7년마다 1회). 차상위 본인부담경감·의료급여 1종은 본인부담 10%, 2종은 20%로 추가 경감.';
-overlapRule = '기초연금·노인일자리·노인맞춤돌봄과 모두 중복 가능하며, 지자체별 저소득 어르신 틀니·임플란트 본인부담금 추가 지원사업도 보건소에서 함께 문의해 보세요.';
-} else if (/노인일자리/.test(title)) {
-payoutMethod = '거주지 읍·면·동·시니어클럽·노인복지관 선발 후 매월 활동 실적에 따라 익월 어르신 본인 계좌로 활동비·급여 정기 입금';
-incomeDetail = '공익활동형(만 65세 이상 기초연금·직역연금 수급자 등, 월 30시간·월 29만 원), 노인역량활용형(만 65세 이상, 일부 60세 이상, 월 60시간·월 63.4만~76.1만 원), 공동체사업단·취업알선형(만 60세 이상).';
-overlapRule = '기초연금 수급과 100% 중복 가능(단, 국민기초생활보장 생계급여 수급자는 공익활동형 참여 시 소득 산정 여부를 동 주민센터와 사전 확인하세요).';
+// 예시의 제목이나 서류명으로 연도·근거·제출 여부를 추정하지 않는다.
+function detailText(value) {
+  return escFinderHtml(String(value ?? '').trim()) || '미확인';
 }
 
-return {
-title, highlight, benefit, target, criteria, apply, agency, phone, legal,
-payoutMethod, incomeDetail, docsList, overlapRule, scheduleNote
-};
+function buildSourceInfo(meta) {
+  return [
+    ['공식 출처', meta?.officialSource],
+    ['적용 연도', meta?.applicableYear],
+    ['정보 확인일', meta?.checkedAt],
+  ].map(([label, value]) =>
+    `<span>${label} ${detailText(value)}</span>`
+  ).join('');
 }
+
 function buildGmIcons() {
 return {
 target: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M7.5 18.5v-1.2A3.8 3.8 0 0 1 11.3 13.5h1.4a3.8 3.8 0 0 1 3.8 3.8v1.2"/><circle cx="5.5" cy="9.5" r="2.2"/><path d="M2.5 18.5v-1a2.8 2.8 0 0 1 2.5-2.8"/><circle cx="18.5" cy="9.5" r="2.2"/><path d="M21.5 18.5v-1a2.8 2.8 0 0 0-2.5-2.8"/></svg>',
@@ -623,31 +509,38 @@ function row(key, label, color, summary, details) {
     </div>
   </section>`;
 }
-const rawDocs = Array.isArray(d.docsList) ? d.docsList : [];
-const docPills = rawDocs.map(doc => {
-const plain = String(doc || '').replace(/<[^>]+>/g, '');
-const isOmit = /등본|수급자|차상위|가족관계|생략|자동|공동이용/.test(plain);
-const isCond = /해당 시|임대차|계약서|위임장|진단서|소견서/.test(plain);
-const tag = isOmit ? '생략' : (isCond ? '해당시' : '필수');
-const tagCls = isOmit
-? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-: isCond
-? 'bg-amber-100 text-amber-800 border-amber-200'
-: 'bg-teal-100 text-teal-900 border-teal-200';
-return `<span class="gm-doc-pill inline-flex items-center gap-1"><span class="px-1 rounded text-[9.5px] font-black border ${tagCls}">${tag}</span><span>${escFinderHtml(plain)}</span></span>`;
-}).join('');
-
-
-const targetRowHtml = row('target', '지원대상', 'teal', escFinderHtml(d.target),
-  [d.criteria, d.incomeDetail].map(escFinderHtml));
+// 기본 본문은 요약, 펼침 영역은 해당 사업에 기록된 세부 항목만 사용한다.
+const targetRowHtml = row('target', '지원대상', 'teal', detailText(d.target),
+  [detailText(d.criteria)]);
 const benefitRowHtml = row('benefit', '지원내용', 'navy',
-  `<strong class="text-slate-900">${escFinderHtml(d.highlight)}</strong>`,
-  [d.benefit, d.payoutMethod].map(escFinderHtml));
-const applyRowHtml = row('apply', '신청방법', 'indigo', d.applyFull,
-  [docPills && `구비서류: <span class="gm-doc-pills mt-1">${docPills}</span>`]);
+  `<strong class="text-slate-900">${detailText(d.highlight)}</strong>`,
+  [detailText(d.benefit)]);
+const guide = new URL(root.dataset.apply.replace('SERVICE_ID', encodeURIComponent(d.id)), location.origin);
+for (const [key, value] of new URLSearchParams(location.search)) {
+  if (['category', 'q', 'mode'].includes(key)) guide.searchParams.set(key, value);
+}
+if (!state.flipSpread) guide.searchParams.set('view', 'single');
+const applyRowHtml = row('apply', '신청방법', 'indigo',
+  `<span>${detailText(d.howToApply)}</span> <a class="gm-inline-phone-btn" href="${escFinderHtml(guide.href)}">신청 안내 →</a>`,
+  [`신청 기간 · ${detailText(d.applicationPeriod)}`,
+   `준비 서류 · ${detailText(d.documentGuidance)}`]);
+// 사업에 등록된 번호만 사용한다. 공통 상담 번호를 기관 직통 번호로 표시하지 않는다.
+const phone = String(d.phone ?? '').trim();
+const dial = phone.replace(/[\s()-]/g, '');
+const hasPhone = /^\+?\d+$/.test(dial);
+const common = dial === '129';
+const label = common ? '공통 상담' : '대표전화';
+const contact = common ? '보건복지상담센터' : detailText(d.department);
+const phoneLine = hasPhone
+  ? `${label} <a class="gm-inline-phone-btn" href="tel:${dial}" aria-label="${contact} ${phone} 전화 걸기">☎ ${phone}</a>
+     <button type="button" class="gm-inline-phone-btn" data-action="copy-phone"
+       data-phone="${contact} ${phone}" aria-label="${contact} ${phone} 연락처 복사">복사</button>`
+  : '대표전화 미확인';
+const contactDetails = !hasPhone ? ['등록된 대표전화가 없습니다.']
+  : common ? ['보건복지상담센터 공통 상담', '담당 기관 대표전화 · 미확인']
+  : ['보건복지상담센터 공통 상담 · <a class="gm-inline-phone-btn" href="tel:129">☎ 129</a>'];
 const contactRowHtml = row('contact', '문 의', 'soft',
-  `${d.agency} (<button type="button" data-action="copy-phone" data-phone="${d.phoneCopy}" class="gm-inline-phone-btn">☎ ${d.phoneShort}</button>)`,
-  ['주소지 읍·면·동 행정복지센터 · 보건복지상담센터(☎ 129)']);
+  `${detailText(d.department)}<div>${phoneLine}</div>`, contactDetails);
 
 return { targetRowHtml, benefitRowHtml, applyRowHtml, contactRowHtml };
 }
@@ -768,28 +661,7 @@ return `<article class="ebook-sheet ${extraCls || ''}" style="align-items:center
 </article>`;
 }
 const pageNoStr = String(idx + 1).padStart(2, '0');
-const f = getReal2026WelfareFacts(s);
-const phoneLabel = s.contactInfo || `${s.department || '담당기관'} ${s.phone || '129'}`;
-const deptLabel = s.agency || s.department || '담당기관';
-const blocks = buildGmCleanBlocks({
-id: s.id,
-highlight: s.highlight,
-agency: escFinderHtml(deptLabel),
-agencyEsc: escFinderHtml(deptLabel),
-applyShort: escFinderHtml(s.apply || f.apply),
-applyFull: escFinderHtml(s.apply || f.apply),
-phoneShort: escFinderHtml(s.phone || f.phone || '129'),
-phoneCopy: escFinderHtml(phoneLabel),
-overlapBadgeHtml: `<span class="inline-block px-2 py-0.5 rounded-full border border-teal-200 bg-teal-50 text-teal-800 text-[11px] font-extrabold">중복 기준 확인</span>`,
-target: s.target,
-criteria: s.criteria,
-incomeDetail: f.incomeDetail,
-overlapRule: f.overlapRule,
-benefit: s.benefit,
-payoutMethod: f.payoutMethod,
-legal: f.legal,
-docsList: f.docsList,
-});
+const blocks = buildGmCleanBlocks(s);
 
 return `
 <article class="ebook-sheet fixed-book-sheet ${extraCls || ''}">
@@ -814,7 +686,9 @@ ${blocks.contactRowHtml}
 </div>
 
 <footer class="gm-legal-foot">
-<span>2026 대한민국 전국 복지혜택 안내서</span>
+<div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+  ${buildSourceInfo(s.sourceMeta)}
+</div>
 <span class="font-extrabold text-slate-700">- ${idx + 1} / ${total} -</span>
 </footer>
 </article>`;

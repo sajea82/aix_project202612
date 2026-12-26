@@ -6,3 +6,50 @@ web.venv/
 __pycache__/
 *.pyc
 /project/web/db.sqlite3
+
+# 수집 원본과 개인 백업 (서비스 자료와 공식 서식의 압축파일은 일괄 제외하지 않음)
+/project/data/raw/
+backup/
+backups/
+personal_backup/
+*.bak
+*.backup
+*_backup.zip
+*.orig
+*~
+
+# 임시 파일과 로그
+tmp/
+temp/
+logs/
+*.tmp
+*.temp
+*.swp
+*.log
+*.log.*
+~$*
+
+# 로컬 데이터베이스와 SQLite 보조 파일
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+
+# 인증키와 개인키
+secrets/
+api_key
+api_key.*
+api-key.*
+apikey.*
+service_key.*
+credentials.json
+secrets.json
+*.key
+*.pem
+*.p12
+*.pfx
+*.ppk
+id_rsa
+id_ed25519

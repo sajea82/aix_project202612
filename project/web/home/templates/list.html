@@ -11,7 +11,7 @@
 </head>
 <body class="min-h-screen flex flex-col beige-pastel-bg">
   <main id="appRoot" class="flex-1" data-background="{% static background %}"
-        data-home="{% url 'index' %}" data-title="{{ title }}" data-section="{{ subtitle }}"
+        data-home="{% url 'index' %}" data-apply="{% url 'application_guide' 'SERVICE_ID' %}" data-title="{{ title }}" data-section="{{ subtitle }}"
         data-notice="{{ notice }}" data-category="{{ category|default:'' }}">
     {% if not items %}
     <div class="p-6 text-center">

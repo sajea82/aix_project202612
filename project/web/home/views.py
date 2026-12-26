@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
 
 
 # 첫 화면에 표시할 분류명과 그림만 관리한다.
@@ -80,7 +81,7 @@ for group, section in enumerate(SECTIONS, 1):
         CATEGORIES[f'{group}-{number}'] = label
 
 
-def service_list(request):
+def _book_context(request):
     category = request.GET.get('category')
     keyword = request.GET.get('q', '').strip()[:80]
     group = 1
@@ -110,9 +111,58 @@ def service_list(request):
                 if keyword.casefold() in text.casefold():
                     items.append(item)
 
-    return render(request, 'list.html', {
+    return {
         'title': title, 'subtitle': subtitle, 'notice': notice,
         'items': items, 'total': len(SAMPLES), 'category': category,
         'background': f'images/{29 + group}-sec{group}.webp',
         'preview': not category, 'all_items': not request.GET,
+    }
+
+
+def service_list(request):
+    return render(request, 'list.html', _book_context(request))
+
+
+# 원본 시안과 예시에 명시된 기관 홈페이지. 접수·다운로드 주소가 아니다.
+PORTALS = {
+    '복지로': 'https://www.bokjiro.go.kr/',
+    '정부24': 'https://www.gov.kr/',
+    '고용24': 'https://www.work24.go.kr/',
+    '국민건강보험공단': 'https://www.nhis.or.kr/',
+    '국민연금공단': 'https://www.nps.or.kr/',
+    '기금e든든': 'https://enhuf.molit.go.kr/',
+    '마이홈포털': 'https://www.myhome.go.kr/',
+    '문화누리': 'https://www.mnuri.kr/',
+    '아이돌봄서비스': 'https://www.idolbom.go.kr/',
+    'e보건소': 'https://www.e-health.go.kr/',
+    '국민재난안전포털': 'https://www.safekorea.go.kr/',
+    '소상공인24': 'https://www.sbiz24.kr/',
+}
+
+# 원본 그림안내의 공통 항목만 예시로 제시한다. 사업별 필수 기재 항목이 아니다.
+FORM_GUIDE = [
+    ('성명', '홍길동', '신청인과 대리인 칸이 구분되어 있는지 확인하고 해당하는 사람의 이름을 적습니다.'),
+    ('거주지 주소', '○○시 ○○구 ○○로 …', '서식에서 요구하는 주소의 기준을 먼저 확인합니다. 상세 주소 칸이 있으면 나누어 적습니다.'),
+    ('정보 수신', '☑ 문자  ☐ 우편', '안내를 받을 방법을 고르는 칸이 있다면 서식에 표시된 선택지 중에서 고릅니다.'),
+    ('신청일과 서명', '____년 __월 __일   (서명)', '날짜와 서명란의 명의를 확인합니다. 대리 신청의 경우 서명 주체는 담당 기관에 확인하세요.'),
+]
+
+
+def application_guide(request, service_id):
+    book = _book_context(request)
+    item = next((s for s in book['items'] if s['id'] == service_id), None)
+    if item is None:
+        raise Http404('선택한 목록에 없는 복지사업입니다.')
+
+    query = {k: request.GET[k] for k in ('category', 'q', 'mode') if k in request.GET}
+    single = request.GET.get('view') == 'single'
+    fragment = service_id + ('-single' if single else '')
+    route = item.get('howToApply', '')
+    portals = [(name, url) for name, url in PORTALS.items() if name in route]
+    return render(request, 'application_guide.html', {
+        'item': item, 'background': book['background'], 'portals': portals,
+        'guide': FORM_GUIDE, 'book_url': reverse('service_list', query=query, fragment=fragment),
+        'mentions_visit': '방문' in route,
+        'mentions_online': '온라인' in route or '웹' in route,
+        'mentions_phone': '☎' in route or 'ARS' in route,
     })
