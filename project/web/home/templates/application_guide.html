@@ -7,7 +7,7 @@
   <title>신청 안내 | {{ item.title }} | 모두의 복지</title>
   <script src="{% static 'js/tailwind.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/list.css' %}">
-  <script defer src="{% static 'js/application_guide.js' %}"></script>
+  <script defer src="{% static 'js/application_guide.js' %}?v=quantities-4"></script>
 </head>
 <body class="beige-pastel-bg">
 <main class="ebook-stage" data-service="{{ item.id }}">
@@ -17,59 +17,458 @@
       <a class="px-3 py-2 rounded-full bg-white border border-teal-200 text-teal-800 shadow-sm" href="{{ book_url }}">← 복지 상세정보</a>
       <a class="px-3 py-2 rounded-full bg-white border border-slate-200" href="{% url 'index' %}">메인으로</a>
     </nav>
-    <article class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-lg space-y-5 break-words">
-      <header class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
-        <div class="min-w-0 flex-1 basis-80">
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="px-2 py-1 rounded-md bg-teal-600 text-white text-xs font-black">4. 신청 안내</span>
-            <span class="text-sm font-bold text-slate-600">{{ item.department }}</span>
-          </div>
-          <h1 class="text-lg sm:text-xl font-black text-slate-900 leading-snug">{{ item.title }}</h1>
-          <p class="mt-2 text-sm font-bold text-teal-800">화면 확인용 예시입니다. 신청 가능 여부와 최신 서식은 담당 기관에 확인하세요.</p>
-        </div>
-        <div class="flex flex-wrap gap-2 text-sm font-bold">
-          <a class="px-3 py-2 rounded-xl bg-teal-600 text-white" href="#sites">공식사이트·서식다운</a>
-          <a class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-800" href="#picture">그림안내</a>
-        </div>
+    <style>
+      [hidden]{display:none!important}
+      .pick {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,7rem);align-items:center;border-bottom:1px solid #e2e8f0}
+      .pick label,.pick-head span {display:flex;align-items:center;justify-content:center;gap:.55rem;padding:.85rem .4rem;cursor:pointer}
+      .pick label:first-child,.pick-head span:first-child {justify-content:flex-start;padding-left:1rem}
+      .pick-head span {cursor:default}
+      .pick input {width:1.18rem;height:1.18rem;flex:none;accent-color:#0f766e}
+      .pick:has(input:checked):not(.pick-head){background:#effbf8;color:#115e59}
+      .pick label:hover{background:#ccfbf1}
+      .pick .unknown{grid-column:2/4;text-align:center;color:#92400e}
+      .pick-head,.summary{position:sticky;z-index:2}
+      .pick-head{top:0}
+      .summary{bottom:0;box-shadow:0 -5px 16px #164e6310;container-type:inline-size}
+      .bulk button{border:1px solid #99d7cd;border-radius:.6rem;color:#115e59;padding:.6rem .8rem;font-weight:700;font-size:.875rem}
+      .bulk button:hover{background:#effbf8}
+      .bulk button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e}
+      #counts{display:flex;align-items:center;font-size:.875rem;color:#475569}
+      #counts span{padding:0 .7rem;text-align:center;white-space:nowrap}
+      #counts span+span{border-left:1px solid #dbe4e8}
+      #counts b{display:block;font-size:1.1rem;color:#115e59}
+      #counts .attention b{color:#92400e}
+      @container (max-width: 43rem){
+        .summary>div,#review{width:100%}
+        #counts{justify-content:space-between}
+      }
+      @container (max-width: 29rem){
+        #counts{display:grid;grid-template-columns:1fr 1fr;gap:.25rem .65rem}
+        #counts span,#counts span+span{display:flex;justify-content:space-between;align-items:center;border:0;padding:0;font-size:.8125rem}
+        #counts span:first-child{grid-column:1/-1;border-bottom:1px solid #dbe4e8;font-weight:700}
+        #counts b{font-size:.95rem}
+        #review{padding:.65rem}
+      }
+      @media(max-height:540px){.summary{position:static}}
+      @media(max-width:640px){
+        .pick{grid-template-columns:minmax(0,1fr) repeat(2,3.6rem);font-size:.84rem}
+        .pick label:first-child,.pick-head span:first-child{padding-left:.4rem}
+        .pick label:not(:first-child){flex-direction:column;gap:.2rem}
+      }
+      #internet{width:min(52rem,calc(100vw - 6.5rem))}
+      .progress-grid{display:grid;grid-template-columns:repeat(3,1fr);padding:1rem 0;background:#effaf7;border-radius:.85rem;text-align:center;color:#115e59;font-size:.9rem}
+      .progress-grid div+div{border-left:1px solid #bdded7}
+      .progress-grid b{display:block;font-size:1.4rem}
+      .online-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:.65rem;align-items:center;padding:1rem 0;border-bottom:1px solid #e2e8f0}
+      .online-row h2{font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+      .online-row :is(button,a,.no-site),.step-controls button{display:block;padding:.6rem .8rem;border:1px solid #a2d6ce;border-radius:.6rem;font-size:.875rem;font-weight:700;color:#115e59;text-align:center}
+      #internet .online-row a{background:#0f766e;color:white;border-color:#0f766e}
+      .online-row a+a{margin-top:.3rem}
+      .online-row label{display:flex;gap:.35rem;align-items:center;font-size:.875rem;cursor:pointer;font-weight:700}
+      .online-row input{accent-color:#0f766e;width:1.2rem;height:1.2rem}
+      .online-row:has(input:checked) label{color:#0f766e}
+      #walkthrough{margin:auto;padding:1.25rem;width:min(30rem,92vw);border-radius:1rem;color:#1e293b}
+      #walkthrough::backdrop{background:#0f172a80}
+      .step-controls button:disabled{opacity:.4}
+      @media(max-width:720px){
+        #internet{width:100%}
+        .online-row{gap:.3rem;grid-template-columns:minmax(0,1fr) 3rem 4.5rem 3rem}
+        .online-row :is(button,a,.no-site){padding:.4rem .2rem;font-size:.8rem;word-break:keep-all}
+        .online-row label{flex-direction:column;font-size:.78rem}
+        .online-row h2,.progress-grid{font-size:.84rem}
+        .progress-grid b{font-size:1.15rem}
+      }
+      #visit-panel{width:min(50rem,calc(100vw - 6.5rem));line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+      #visit-panel h2{font-size:1.08rem;font-weight:800;margin:1.2rem 0 .5rem}
+      #visit-panel :is(button,.action){display:inline-flex;align-items:center;justify-content:center;border:1px solid #99d7cd;border-radius:.6rem;color:#115e59;padding:.55rem .8rem;font-weight:700;font-size:.875rem}
+      #visit-panel .primary{color:white;background:#0f766e;border-color:#0f766e}
+      #visit-panel :disabled,#visit-panel [aria-disabled=true]{color:#64748b;background:#f8fafc;border-color:#e2e8f0;cursor:not-allowed}
+      #visit-panel input{accent-color:#0f766e;width:1.1rem;height:1.1rem;flex:none}
+      .office-card,.form-line{border:1px solid #dbe5e6;padding:1rem;border-radius:.85rem;margin-bottom:.65rem}
+      #visit-panel .progress-grid{grid-template-columns:repeat(4,1fr)}
+      #print-office{max-width:100%}
+      .office-card h3{font-weight:800;color:#115e59}
+      .office-card dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;margin:.65rem 0;font-size:.9rem}
+      .office-card dt{font-weight:700;color:#475569}
+      .office-card dd{min-width:0}
+      .office-card .extra{background:#f6faf9;border-radius:.6rem;padding:.8rem;margin-bottom:0}
+      .visit-actions,.form-line{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+      .form-line{justify-content:space-between}
+      .form-line label{display:flex;gap:.5rem;align-items:center;font-weight:700}
+      .form-line small{display:block;color:#475569;font-weight:400}
+      @media(max-width:640px){
+        #visit-panel{width:100%;font-size:.9rem}
+        #visit-panel :is(button,.action){padding:.6rem .45rem;font-size:.82rem}
+        #visit-panel .progress-grid{font-size:.8rem;grid-template-columns:repeat(2,1fr);row-gap:1rem}
+        #visit-panel .progress-grid div:nth-child(3){border:0}
+        .office-card,.form-line{padding:.75rem}
+        .office-card dl{gap:.4rem .65rem;font-size:.83rem}
+      }
+      #writing-panel{width:min(56rem,calc(100vw - 6.5rem));color:#1e293b;word-break:keep-all}
+      .writing-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;justify-content:space-between}
+      .writing-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(16rem,1fr);gap:1rem;margin:1rem 0}
+      .writing-box{min-width:0;border:1px solid #dbe5e6;border-radius:.85rem;overflow:hidden}
+      #writing-panel :is(button,a),.writing-next{display:inline-flex;justify-content:center;align-items:center;padding:.62rem .8rem;border:1px solid #99d7cd;border-radius:.6rem;font-size:.875rem;font-weight:700;color:#115e59;background:white}
+      #writing-panel .writing-next,.writing-next{background:#0f766e;color:white;border-color:#0f766e}
+      #writing-panel :disabled,#writing-panel [aria-disabled=true]{background:#f8fafc;color:#64748b;border-color:#dbe5e6;cursor:not-allowed}
+      #form-choice{min-width:0;flex:1;padding:.65rem;border:1px solid #cbd5e1;border-radius:.6rem;font-size:.9rem}
+      .writing-tools{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.65rem;font-size:.875rem}
+      #page-window{height:clamp(20rem,49vh,38rem);overflow:auto;background:#f1f5f9;border-block:1px solid #dbe5e6}
+      #page-empty{height:100%;display:grid;place-content:center;text-align:center;color:#475569;gap:.9rem;font-size:.9rem}
+      #page-sheet{position:relative;margin:auto}
+      #page-sheet img{display:block;width:100%;height:auto}
+      #page-sheet button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;min-width:2rem;height:2rem;padding:.2rem;border:2px solid #0f766e;box-shadow:0 1px 4px #0003}
+      #page-sheet button[aria-pressed=true]{color:white;background:#0f766e}
+      #field-copy{padding:1rem;overflow-wrap:anywhere;white-space:pre-line;font-size:.95rem;line-height:1.7}
+      @media(max-width:760px){
+        #writing-panel{width:100%}
+        .writing-layout{grid-template-columns:100%}
+        #page-window{height:36vh;min-height:12rem}
+        #writing-panel :is(a,button){padding:.6rem .55rem;font-size:.82rem}
+        #writing-panel .writing-bar label{width:100%}
+        #form-choice{width:0}
+      }
+      #checklist{width:min(50rem,calc(100vw - 6.5rem));word-break:keep-all;overflow-wrap:anywhere}
+      #checklist .evidence-row{display:grid;grid-template-columns:minmax(0,1fr) 6rem 5rem auto;align-items:center;gap:.6rem;padding:.9rem 0;border-bottom:1px solid #e2e8f0}
+      .evidence-row label{display:flex;align-items:center;gap:.65rem;font-weight:700}
+      .evidence-row input{width:1.2rem;height:1.2rem;accent-color:#0f766e;flex:none}
+      .evidence-row span{text-align:center;font-size:.875rem}
+      .evidence-row .kind{padding:.25rem .4rem;border-radius:.5rem;background:#fff7ed;color:#92400e;font-weight:700}
+      .evidence-row .required{background:#e6f7f4;color:#115e59}
+      .evidence-row .conditional{background:#eff6ff;color:#1e40af}
+      #checklist button,#checklist nav a{padding:.65rem .85rem;border:1px solid #99d7cd;border-radius:.6rem;font-size:.875rem;color:#115e59;font-weight:700}
+      #checklist nav .primary{background:#0f766e;border-color:#0f766e;color:white}
+      #checklist .details{background:#f6faf9;border-radius:.7rem;padding:1rem;font-size:.9rem}
+      .details dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem 1rem}
+      .details dt{font-weight:600;color:#475569}
+      #checklist .details dd{white-space:pre-line;overflow-wrap:anywhere}
+      #checklist .details dt{max-width:9em}
+      #checklist .details h4{font-weight:700;margin:.7rem 0 .35rem}
+      #checklist .progress-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+      #quantity-totals table{width:100%;font-size:.88rem;margin-top:.7rem;text-align:right}
+      #quantity-totals :is(th,td){padding:.4rem;border-bottom:1px solid #e2e8f0}
+      #quantity-totals th:first-child{text-align:left}
+      #quantity-totals caption{text-align:left;font-weight:700;color:#115e59}
+      .quantity-summary{grid-column:1/-1;font-size:.88rem;color:#334155}
+      .quantity-warning{color:#92400e}
+      .quantity-control{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.45rem 0}
+      .quantity-control :is(input,select){background:white;border:1px solid #94a3b8;border-radius:.5rem;padding:.5rem;max-width:100%}
+      .quantity-control input[type=text]{width:6rem;text-align:center}
+      #checklist .quantity-control button{min-width:2.65rem;min-height:2.65rem;font-size:1rem}
+      #quantity-totals details{margin-top:.7rem;background:#f6faf9;border-radius:.65rem;padding:.65rem}
+      #quantity-totals summary{color:#115e59;font-size:.88rem;font-weight:700;cursor:pointer}
+      .quantity-entry{border-bottom:1px solid #cbd5e1;padding:.7rem 0;margin-bottom:.6rem}
+      .details h3{font-weight:700;color:#115e59;margin-bottom:.5rem}
+      .details dl+h3{border-top:1px solid #cbd5e1;margin-top:1rem;padding-top:1rem}
+      #evidence-status section{margin-top:.75rem;padding:.85rem 1rem;border-radius:.7rem;background:#f8fafc;font-size:.9rem}
+      #evidence-status h3{font-weight:700;margin-bottom:.25rem}
+      @media(max-width:640px){
+        #checklist{width:100%}
+        #checklist .evidence-row{grid-template-columns:minmax(0,1fr) 3.6rem 2.9rem 3.2rem;gap:.3rem;font-size:.84rem}
+        .evidence-row label{gap:.35rem}
+        .evidence-row span,#checklist button,#checklist nav a{font-size:.8rem;padding:.45rem .2rem}
+        #checklist nav a{padding:.65rem .5rem}
+        #checklist .details{padding:.75rem;font-size:.84rem}
+        #checklist .progress-grid{grid-template-columns:repeat(2,1fr);row-gap:.7rem}
+        #checklist .progress-grid div:nth-child(3){border:0}
+        #quantity-totals table,.quantity-summary{font-size:.8rem}
+        .quantity-control strong{flex-basis:100%}
+        .quantity-control input[type=text]{width:4.5rem}
+      }
+      #output{width:min(48rem,calc(100vw - 6.5rem));word-break:keep-all}
+      #output h2{font-size:1.05rem;font-weight:800}
+      #output :is(button,.action,select),#preview-close{border:1px solid #99d7cd;border-radius:.6rem;padding:.6rem .85rem;font-size:.875rem;font-weight:700;color:#115e59;background:white}
+      #output .primary{background:#0f766e;color:white;border-color:#0f766e}
+      #output :disabled{background:#f8fafc;color:#64748b;border-color:#e2e8f0;cursor:not-allowed}
+      #output input{width:1.15rem;height:1.15rem;accent-color:#0f766e;flex:none}
+      #print-options label{display:flex;align-items:center;gap:.7rem;padding:.72rem .8rem;border-bottom:1px solid #e2e8f0;cursor:pointer;font-weight:600}
+      #print-options label:has(:checked){background:#f0fbf8}
+      #print-options small{margin-left:auto;font-weight:400;color:#475569;text-align:right}
+      #paper{color:#172b33;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;font-size:11pt}
+      #paper .sheet{background:white;break-before:page}
+      #paper .sheet:first-child{break-before:auto}
+      #request-editor textarea{display:block;width:100%;margin:.5rem 0;padding:.75rem;border:1px solid #94a3b8;border-radius:.6rem;font-weight:400;resize:vertical}
+      #paper .request h3{color:#115e59;margin-top:2.5mm;padding-top:1.5mm}
+      #paper .request p{margin:.7mm 0;white-space:pre-wrap}
+      #paper .request .record{padding:.6mm 0}
+      #paper .memo{break-inside:avoid}
+      #paper .memo-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6mm}
+      #paper .memo-field{padding-top:2mm;break-inside:avoid}
+      #paper .memo-line{display:block;height:9mm;border-bottom:1px solid #94a3b8}
+      #paper .stamp{font-size:9.5pt;color:#475569;border-bottom:1pt solid #0f766e;padding-bottom:2mm;break-after:avoid}
+      #paper h2{color:#115e59;font-weight:800;font-size:18pt;margin:3mm 0;break-after:avoid}
+      #paper h3{font-size:12pt;font-weight:700;margin:4mm 0 1mm;border-top:1px solid #cbd5e1;padding-top:2mm;break-after:avoid}
+      #paper p{margin:1mm 0;orphans:2;widows:2}
+      #paper .record{break-inside:avoid;padding:1.6mm 0}
+      #paper .muted{font-size:10pt;color:#475569}
+      #paper figure{position:relative;width:fit-content;max-width:100%;margin:2mm auto;break-inside:avoid}
+      #paper img{display:block;max-height:185mm;max-width:100%;width:auto;height:auto}
+      #paper figure b{position:absolute;transform:translate(-50%,-50%);font-size:10pt;border:1pt solid #115e59;border-radius:50%;background:white;padding:0 1.5mm;color:#115e59}
+      @media screen {
+        #output-preview{padding:1rem;background:#e2e8f0;max-height:80vh;overflow:auto;border-radius:1rem}
+        #output-preview::backdrop{background:#0f172a88}
+        #output-preview header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;background:#e2e8f0}
+        #paper .sheet{width:min(210mm,85vw);min-height:297mm;padding:14mm;margin-bottom:1rem;box-shadow:0 2px 8px #0002}
+      }
+      @media(max-width:640px){
+        #output{width:100%;font-size:.9rem}
+        #output :is(button,.action,select){padding:.6rem .5rem;font-size:.8rem;max-width:100%}
+        #output .progress-grid{font-size:.76rem}
+        #paper .sheet{padding:1rem;min-height:auto}
+      }
+      @media print {
+        @page{size:A4 portrait;margin:14mm}
+        body.print-selection,body.print-selection #output-preview{position:static!important;display:block!important;overflow:visible!important;width:auto!important;height:auto!important;max-height:none!important;max-width:none!important;margin:0!important;padding:0!important;background:white!important;border:0!important;box-shadow:none!important}
+        body.print-selection > :not(#output-preview),body.print-selection #output-preview header,body.print-selection::before,body.print-selection::after{display:none!important}
+        body.print-selection #output-preview{content-visibility:visible!important}
+        #output-preview::backdrop{background:transparent}
+      }
+    </style>
+    <article class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-lg space-y-4 break-words">
+      <header>
+        <span id="stage-badge" class="px-3 py-1 rounded-full bg-teal-700 text-white text-sm font-bold">4단계 · 신청 안내</span>
+        <h1 class="mt-3 text-xl sm:text-2xl font-black" tabindex="-1">복지사업과 신청 방법 선택</h1>
+        <p id="application-notice" class="mt-2 text-sm text-slate-600">예시 화면입니다. 실제 신청 방법은 담당 기관에 확인하세요.</p>
+        <p id="storage-warning" hidden>브라우저 저장소를 사용할 수 없어 화면을 떠나면 선택이 사라질 수 있습니다.</p>
       </header>
-      <section class="space-y-3">
-        <h2 class="text-base font-black">신청 방법</h2>
-        <p class="text-sm leading-relaxed">{{ item.howToApply|default:"신청 경로 미확인" }}</p>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm text-center">
-          <div class="rounded-xl border border-teal-200 bg-teal-50/40 p-3">
-            <h3 class="font-black text-teal-800 mb-1">🌐 인터넷 신청</h3>
-            {% if mentions_online %}예시에 온라인 경로가 있습니다. <a class="underline" href="#sites">공식사이트 확인</a>{% else %}온라인 접수 여부 미확인{% endif %}
+      <div id="chooser">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="bulk flex flex-wrap gap-2">
+            <button type="button" id="current-list" aria-pressed="true">현재 목록 · {{ items|length }}개</button>
+            <button type="button" id="selected-list" aria-pressed="false">신청 준비 목록 · <span id="selected-count">0</span>건</button>
           </div>
-          <div class="rounded-xl border border-sky-200 bg-sky-50/40 p-3">
-            <h3 class="font-black text-sky-800 mb-1">🏢 방문 신청</h3>
-            {% if mentions_visit %}예시에 방문 경로가 있습니다. 방문 전 관할 창구를 확인하세요.{% else %}방문 접수 여부 미확인{% endif %}
-          </div>
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
-            <h3 class="font-black text-emerald-800 mb-1">☎ 전화 신청</h3>
-            {% if mentions_phone %}예시의 전화 경로를 확인하세요. {% endif %}전화 접수 가능 여부 미확인
-            {% if item.phone %}<div class="mt-1"><a class="gm-inline-phone-btn" href="tel:{{ item.phone|cut:'-' }}">{% if item.phone == '129' %}공통 상담{% else %}기관 문의{% endif %} {{ item.phone }}</a></div>{% endif %}
+          <div class="bulk flex flex-wrap gap-2">
+            <button type="button" id="select-all">현재 목록 전체 선택</button>
+            <button type="button" id="clear-all">현재 목록 선택 해제</button>
+            <button type="button" id="clear-plan" hidden>신청 준비 목록 전체 해제</button>
           </div>
         </div>
-        <h2 class="font-black pt-1">신청 절차 확인</h2>
-        <p class="text-sm">사업별 접수 순서는 미확인입니다. 아래는 신청 전에 확인할 항목입니다.</p>
-        <ol class="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-slate-700">
-          <li>📋 1. 신청 기간과 접수처 확인</li>
-          <li>📄 2. 최신 서식과 제출 방법 확인</li>
-          <li>✍️ 3. 서식의 작성 안내 확인</li>
-        </ol>
-      </section>
-      <section id="sites" class="space-y-2 border-t pt-4">
-        <h2 class="font-black">공식사이트 · 서식 다운로드</h2>
-        <p class="text-sm">제출용 서식의 직접 다운로드 주소는 미확인입니다. 아래 기관 홈페이지에서 사업명을 검색하세요.</p>
-        {% for name, url in portals %}
-        <div class="rounded-xl border border-teal-200 bg-teal-50/25 px-3 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="min-w-0"><strong>{{ name }}</strong><div class="text-xs text-teal-800">{{ url }}</div></div>
-          <a href="{{ url }}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-black">{{ name }} 열기 ↗</a>
+        <p id="current-hint" class="mb-4 text-sm"><strong>{{ title }}</strong> · 사업을 체크하거나 신청 방법을 고르면 이 탭의 신청 준비 목록에 추가됩니다.</p>
+        <p id="selected-hint" class="mb-4 text-sm" hidden>모든 목록에서 선택한 사업입니다. 사업명 앞의 체크를 해제하면 목록에서 삭제됩니다.</p>
+        <p id="empty-plan" class="py-4 text-center text-sm" hidden>선택한 사업이 없습니다. 현재 목록에서 사업을 추가하세요.</p>
+        <div class="pick pick-head bg-slate-100 rounded-t-xl text-sm font-bold" aria-hidden="true"><span>복지사업</span><span>인터넷</span><span>방문</span></div>
+        {% for choice in choices %}
+        <div class="pick font-semibold" data-id="{{ choice.service.id }}" {% if choice.current %}data-current{% else %}hidden{% endif %} role="group" aria-labelledby="name-{{ choice.service.id }}">
+          <label><input type="checkbox" autocomplete="off"><span id="name-{{ choice.service.id }}">{{ choice.service.title }}</span></label>
+          {% if choice.online or choice.visit %}
+            {% if choice.online %}<label><input type="radio" name="method-{{ choice.service.id }}" value="online" autocomplete="off">인터넷</label>{% else %}<span></span>{% endif %}
+            {% if choice.visit %}<label><input type="radio" name="method-{{ choice.service.id }}" value="visit" autocomplete="off">방문</label>{% else %}<span></span>{% endif %}
+          {% else %}<span class="unknown text-sm">확인 필요</span>{% endif %}
+          <template>
+            <p class="mt-2 text-sm text-slate-600">{{ choice.service.howToApply }}</p>
+            {% if choice.service.phone %}<a class="block underline" href="tel:{{ choice.service.phone|cut:'-' }}">기관 문의 {{ choice.service.phone }}</a>{% endif %}
+            {% for name, url in choice.portals %}<a class="inline-block mr-3 mt-2 underline text-teal-800" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }} 홈페이지 ↗</a>{% endfor %}
+          </template>
         </div>
-        {% empty %}
-        <p class="text-sm">개별 사업 사이트 미확인 · <a class="text-teal-800 underline" href="https://www.bokjiro.go.kr/" target="_blank" rel="noopener noreferrer">복지로 통합 검색 홈페이지 ↗</a></p>
         {% endfor %}
+        <footer class="summary bg-white py-4 flex flex-wrap items-center justify-between gap-3">
+          <div aria-live="polite" aria-atomic="true">
+            <div id="counts">
+              <span>통합 선택 <b id="total-count"></b></span>
+              <span>인터넷 신청 <b id="online-count"></b></span>
+              <span>방문 신청 <b id="visit-count"></b></span>
+              <span class="attention">확인 필요 <b id="unknown-count"></b></span>
+              <span class="attention">방법 미선택 <b id="pending-count"></b></span>
+            </div>
+            <p id="notice" class="text-sm text-amber-800"></p>
+          </div>
+          <button id="review" disabled class="rounded-xl bg-teal-700 hover:bg-teal-800 text-white px-6 py-3 font-bold disabled:opacity-50">다음 · 신청 안내</button>
+        </footer>
+      </div>
+      <section id="internet" hidden>
+        <div class="progress-grid" aria-live="polite" aria-atomic="true">
+          <div>신청 대상 <b id="target-total"></b></div>
+          <div>신청 완료 <b id="done-total"></b></div>
+          <div>신청 미완료 <b id="left-total"></b></div>
+        </div>
+        <p class="text-sm my-3 text-slate-600">기관 홈페이지는 새 탭에서 열립니다. 신청을 마친 뒤 직접 체크해 주세요.</p>
+        {% for choice in choices %}{% if choice.online %}
+        <div class="online-row" id="online-{{ choice.service.id }}" hidden>
+          <h2>{{ choice.service.title }}</h2>
+          <button type="button" aria-haspopup="dialog" aria-label="{{ choice.service.title }} 그림 안내">그림 안내</button>
+          <div>
+            {% for name, url in choice.portals %}
+            <a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="{{ name }} 홈페이지 (신청 페이지 미확인)">{{ name }} 홈페이지 ↗</a>
+            {% empty %}<span class="no-site">주소 미확인</span>{% endfor %}
+          </div>
+          <label><input type="checkbox" autocomplete="off" aria-label="{{ choice.service.title }} 신청 완료">신청 완료</label>
+        </div>
+        {% endif %}{% endfor %}
+        <nav class="mt-5 flex items-center justify-between gap-2 text-sm font-bold">
+          <a href="#select" class="text-teal-800">← 신청 방법 선택</a>
+          <a id="continue" class="bg-teal-700 text-white rounded-xl px-4 py-3">다음 단계 →</a>
+        </nav>
+        <dialog id="walkthrough" aria-labelledby="guide-title">
+          <div class="flex justify-between gap-3 items-start">
+            <h2 id="guide-title" class="font-bold"></h2>
+            <form method="dialog"><button class="whitespace-nowrap text-teal-800 font-bold">닫기</button></form>
+          </div>
+          <div aria-live="polite">
+            <img hidden class="my-4 mx-auto" alt="">
+            <p id="missing-image" class="rounded-xl text-center bg-slate-100 py-8 my-4 text-sm">화면 확인용 예시 · 실제 화면 이미지 미확인</p>
+            <p id="step-copy"></p>
+          </div>
+          <div class="step-controls flex justify-between items-center mt-5">
+            <button id="step-back">이전</button><span id="step-number"></span><button id="step-forward">다음</button>
+          </div>
+        </dialog>
       </section>
+      {{ visit_data|json_script:"visit-data" }}
+      <section id="visit-panel" hidden>
+        <div class="progress-grid">
+          <div>방문 신청 복지사업 <b id="visit-total"></b></div>
+          <div>확인된 방문 장소 <b id="office-total"></b></div>
+          <div>확인된 접수 단위 <b id="unit-total"></b></div>
+          <div>접수처 확인 필요 <b id="unassigned-total"></b></div>
+        </div>
+        <p class="mt-2 text-sm text-slate-600">장소 수와 실제 방문 횟수는 다를 수 있습니다. 부서와 창구는 상세 안내에서 확인하세요.</p>
+        <p id="pending-units" class="text-sm text-amber-800" hidden></p>
+        <h2>방문 접수처</h2>
+        <div id="offices"></div>
+        <template id="office-template">
+          <section class="office-card">
+            <h3></h3>
+            <ul class="mt-1 font-semibold"></ul>
+            <dl class="contact"></dl>
+            <div class="visit-actions">
+              <a class="action location" target="_blank" rel="noopener noreferrer">위치 안내</a>
+              <a class="action phone">전화 문의</a>
+              <button type="button" aria-expanded="false">상세 안내</button>
+            </div>
+            <dl class="extra" hidden></dl>
+          </section>
+        </template>
+        <h2>공식 신청 서식</h2>
+        <div id="form-list"></div>
+        <p id="missing-forms" class="mb-3 text-sm text-amber-800"></p>
+        <div class="visit-actions">
+          <label class="flex items-center gap-2 text-sm font-bold mr-auto"><input type="checkbox" id="all-forms">전체 선택</label>
+          <button type="button" id="download-selected" disabled>선택 다운로드</button>
+          <button type="button" id="download-all" data-url="{% url 'download_forms' %}" disabled>전체 다운로드</button>
+        </div>
+        <div id="remaining" class="mt-5 rounded-xl bg-slate-50 p-3 text-sm"></div>
+        <nav class="visit-actions mt-5 border-t pt-4">
+          <a id="visit-back" class="action">← 이전</a>
+          <a href="#select" class="action">신청 방법 변경</a>
+          <a href="#summary" class="action ml-auto">선택 내역 확인</a>
+          <a href="#writing" class="action primary">다음 · 서식 작성 안내 →</a>
+        </nav>
+      </section>
+      <section id="writing-panel" hidden>
+        <div class="writing-bar">
+          <label for="form-choice" class="font-bold">신청 서식</label>
+          <select id="form-choice" disabled></select>
+          <a id="current-download" aria-disabled="true">서식 다운로드 ↓</a>
+        </div>
+        <div class="writing-layout">
+          <section class="writing-box">
+            <div class="writing-tools">
+              <button id="page-prev">이전 페이지</button>
+              <span id="page-count" aria-live="polite"></span>
+              <button id="page-next">다음 페이지</button>
+            </div>
+            <div id="page-window">
+              <div id="page-empty">
+                <svg aria-hidden="true" class="mx-auto text-slate-400" width="48" height="56" viewBox="0 0 48 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3H29L41 15V53H7Z M29 3V15H41 M14 25H34M14 33H34M14 41H26"/></svg>
+                공식 서식 이미지 연결 예정
+              </div>
+              <div id="page-sheet" hidden></div>
+            </div>
+            <div class="writing-tools">
+              <button id="zoom-out" aria-label="신청서 축소">−</button>
+              <span id="zoom-value">100%</span>
+              <button id="zoom-in" aria-label="신청서 확대">＋</button>
+            </div>
+          </section>
+          <section class="writing-box flex flex-col">
+            <h2 class="p-4 bg-teal-50 text-teal-800 font-bold">항목별 작성 안내</h2>
+            <div id="field-copy" class="flex-1" aria-live="polite">
+              <h3 class="font-bold" id="field-name"></h3>
+              <p id="field-description" class="text-slate-600"></p>
+            </div>
+            <div class="writing-tools border-t">
+              <button id="field-prev">이전 항목</button>
+              <span id="field-count"></span>
+              <button id="field-next">다음 항목</button>
+            </div>
+          </section>
+        </div>
+        <nav class="writing-bar">
+          <a id="writing-back" href="#visit">← 이전 화면</a>
+          <a class="writing-next" href="#stage5">5단계 · 필요 서류 확인 →</a>
+        </nav>
+      </section>
+      {{ evidence|json_script:"evidence-data" }}
+      <section id="checklist" hidden>
+        <div class="progress-grid" aria-live="polite" aria-atomic="true">
+          <div>서류 종류 <b id="docs-total"></b></div>
+          <div>수량 충족 <b id="docs-ready"></b></div>
+          <div>준비 필요 <b id="docs-left"></b></div>
+          <div>확인·선택 필요 <b id="docs-pending"></b></div>
+        </div>
+        <div id="quantity-totals"></div>
+        <p id="docs-note" class="mt-3 text-sm text-slate-600"></p>
+        <div id="evidence-list"></div>
+        <div id="evidence-status"></div>
+        <nav class="writing-bar mt-5 border-t pt-4">
+          <a href="#writing">← 서식 작성 안내</a>
+          <a class="primary" href="#stage6">6단계 · 출력 및 전달 →</a>
+        </nav>
+      </section>
+      <section id="output" hidden>
+        <div class="progress-grid">
+          <div>선택 복지사업<b id="out-total"></b></div>
+          <div>인터넷 신청 완료<b id="out-done"></b></div>
+          <div>신청 준비 대상<b id="out-target"></b></div>
+        </div>
+        <div class="writing-bar mt-5 mb-3">
+          <h2>출력 자료 선택</h2>
+          <div class="flex gap-2"><button id="print-all">전체 선택</button><button id="print-none">전체 해제</button></div>
+        </div>
+        <div id="office-filter" class="mb-3">
+          <label for="print-office" class="mr-2 font-bold">출력 범위</label>
+          <select id="print-office"></select>
+        </div>
+        <div id="print-options" class="rounded-xl border overflow-hidden">
+          <label><input type="checkbox" value="summary" checked>복지 신청·상담 요청서<small></small></label>
+          <label><input type="checkbox" value="offices" checked>방문 신청 기관 안내<small></small></label>
+          <label><input type="checkbox" value="documents" checked>필요 서류 체크리스트<small></small></label>
+          <label><input type="checkbox" value="guides">신청서 작성 그림 안내<small></small></label>
+          <label><input type="checkbox" value="online">인터넷 신청 미완료 사업 안내<small></small></label>
+        </div>
+        <details id="request-editor" class="mt-4 rounded-xl border p-4" open>
+          <summary class="cursor-pointer font-bold text-teal-800">상담 요청 내용 확인 및 수정</summary>
+          <p class="mt-2 text-sm text-slate-600">출력 전에 사업별 문장을 확인하세요. 수정 내용은 이 화면에서만 유지되며 새로고침하면 사라집니다. 비워 두면 기본 문장이 출력됩니다.</p>
+          <div id="request-fields"></div>
+        </details>
+        <div id="print-actions" class="visit-actions mt-4">
+          <button id="preview-open">출력 미리보기</button>
+          <button id="print-now" class="primary">선택 자료 출력</button>
+          <button id="save-pdf">PDF 저장</button>
+        </div>
+        <p class="mt-2 text-sm text-slate-600" id="pdf-tip">PDF 저장은 인쇄 창에서 ‘PDF로 저장’을 선택하세요. 용지는 A4, 머리글과 바닥글은 해제해 주세요.</p>
+        <p id="print-status" role="status" class="text-sm mt-2 text-teal-800"></p>
+        <label id="confirm-output" hidden class="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" id="output-done">선택 자료 출력 또는 PDF 저장 완료 확인</label>
+        <div class="border-t mt-5 pt-4">
+          <h2>공식 신청 서식 다운로드</h2>
+          <div id="out-form-list"></div>
+          <p id="out-missing-forms" class="my-2 text-sm text-amber-800"></p>
+          <div class="visit-actions">
+            <label class="flex items-center gap-2 text-sm font-bold mr-auto"><input type="checkbox" id="out-all-forms">전체 선택</label>
+            <button id="out-download-selected">선택 다운로드</button>
+            <button id="out-download-all">전체 다운로드</button>
+          </div>
+        </div>
+        <a class="action inline-block mt-5" href="#stage5">← 필요 서류 확인</a>
+      </section>
+      <section id="review-panel" hidden>
+        <a href="#select" class="font-bold text-teal-800 underline">← 선택 변경</a>
+        <nav id="methods" class="my-4 flex flex-wrap gap-2"></nav>
+        <p class="text-sm">선택 내용 미리보기입니다. 실제 신청이 접수되지 않습니다.</p>
+        <div id="selected"></div>
+        <a id="review-writing" class="writing-next mt-4" href="#writing">다음 · 서식 작성 안내 →</a>
+      </section>
+      <template id="form-example">
       <section id="picture" class="border-t pt-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-black flex gap-2 items-center">
@@ -112,8 +511,13 @@
           </div>
         </div>
       </section>
+      </template>
     </article>
   </div>
 </main>
+<dialog id="output-preview" aria-label="A4 출력 미리보기">
+  <header><strong>A4 출력 미리보기</strong><button id="preview-close">닫기</button></header>
+  <div id="paper"></div>
+</dialog>
 </body>
 </html>

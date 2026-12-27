@@ -1,9 +1,16 @@
 import json
+import re
+from datetime import date
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
-from django.http import Http404
+from django.conf import settings
+from django.http import FileResponse, Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.views.decorators.http import require_GET
 
 
 # 첫 화면에 표시할 분류명과 그림만 관리한다.
@@ -148,6 +155,244 @@ FORM_GUIDE = [
 ]
 
 
+# 관할까지 확인된 실제 접수 지점만 등록한다. 운영 기관명으로 연결하지 않는다.
+RECEPTION_OFFICES = {}  # 지점 ID → 기관 정보
+SERVICE_OFFICES = {}  # 사업 ID → 관할·접수 근거가 확인된 지점 및 업무 정보
+
+
+def reception_office(service_id):
+    route = SERVICE_OFFICES.get(service_id)
+    # 주소나 운영 기관 정보만으로는 이 사업을 접수하는지 알 수 없다.
+    if not isinstance(route, dict) or route.get('verified') is not True:
+        return None
+    key = route.get('office_id')
+    office = RECEPTION_OFFICES.get(key)
+    if not key or not office or office.get('verified') is not True:
+        return None
+    if not all(office.get(field) for field in ('name', 'address', 'source', 'verified_on')):
+        return None
+    if not all(route.get(field) for field in ('source', 'verified_on')):
+        return None
+    # 지점 ID는 물리적 장소 ID가 따로 없는 경우에만 장소 구분에 사용한다.
+    return {
+        **office, 'id': key, 'location_id': office.get('location_id') or key,
+        'department_id': route.get('department_id'),
+        'department': route.get('department') or office.get('department'),
+        'counter_id': route.get('counter_id'), 'counter_name': route.get('counter_name'),
+        'reception_group_id': route.get('reception_group_id'),
+        'combined_verified': route.get('combined_verified') is True,
+        'separate_verified': route.get('separate_verified') is True,
+        'source': route['source'], 'verified_on': route['verified_on'],
+    }
+
+
+# 공개 정적 파일 경로 밖에 보관한다. 서식 ID와 버전당 한 항목에 사업 ID들을 연결한다.
+FORM_ROOT = Path(settings.BASE_DIR).parent / 'data' / 'service' / 'forms'
+OFFICIAL_FORMS = {}  # (서식 ID, 버전) → title, services, filename, allowed
+
+
+def guide_pages(form):
+    """등록 순서대로 페이지와 항목을 제공한다. x, y는 원본 왼쪽 위 기준 백분율이다."""
+    pages = []
+    for page in form.get('pages', []):
+        fields = []
+        for field in page.get('fields', []):
+            if not all(isinstance(field.get(k), (int, float)) and 0 <= field[k] <= 100
+                       for k in ('x', 'y')):
+                continue
+            fields.append({k: field.get(k) for k in ('number', 'x', 'y', 'label', 'description')})
+        pages.append({'image': page.get('image'), 'fields': fields})
+    return pages
+
+
+def available_forms():
+    root = FORM_ROOT.resolve()
+    for (identifier, version), record in OFFICIAL_FORMS.items():
+        if record.get('allowed') is not True:
+            continue
+        if not all(re.fullmatch(r'[A-Za-z0-9_-]+', part) for part in (identifier, version)):
+            continue
+        filename = record['filename']
+        if not re.fullmatch(r'[\w -]+\.(pdf|hwp|hwpx|docx)', filename, re.I):
+            continue
+        path = root / filename
+        if path.is_symlink() or path.resolve().parent != root or not path.is_file():
+            continue
+        if not path.stat().st_size:
+            continue
+        token = f'{identifier}.{version}'
+        yield token, path, record
+
+
+@require_GET
+def download_forms(request):
+    tokens = list(dict.fromkeys(request.GET.getlist('form')))
+    registered = {key: path for key, path, _ in available_forms()}
+    if not tokens or set(request.GET) != {'form'} or any(k not in registered for k in tokens):
+        raise Http404('다운로드 가능한 서식이 없습니다.')
+    try:
+        if len(tokens) == 1:
+            path = registered[tokens[0]]
+            return FileResponse(path.open('rb'), as_attachment=True, filename=path.name)
+        archive = BytesIO()
+        with ZipFile(archive, 'w') as bundle:
+            for key in tokens:
+                path = registered[key]
+                bundle.write(path, arcname=f'{key}_{path.name}')
+        archive.seek(0)
+        return FileResponse(archive, as_attachment=True, filename='신청서식.zip')
+    except OSError as error:
+        raise Http404('서식 파일을 확인할 수 없습니다.') from error
+
+
+# 증빙서류 원본은 (기존 서류 ID, 버전)으로 참조한다. 공식 신청 서식과 분리한다.
+EVIDENCE_DOCUMENTS = {}
+# 사업 ID → 신청 방법 → 규칙 목록. subject_ref는 실명 대신 대상별 고유 슬롯(예: child-1).
+# alternatives는 대안별 서류 조합 목록. 한 조합 안의 (ID, 버전)은 함께 필요하다.
+EVIDENCE_RULES = {}
+ROUTE_FIELDS = ('location_id', 'office_id', 'department_id', 'counter_id', 'reception_group_id')
+
+
+def evidence_verified(record):
+    try:
+        date.fromisoformat(record.get('verified_on'))
+    except (ValueError, TypeError):
+        return False
+    return record.get('verified') is True and evidence_known(record.get('source'))
+
+
+def evidence_known(value):
+    return isinstance(value, str) and value.strip() not in (
+        '', '-', '미확인', '미정', '확인 필요', '알 수 없음',
+    )
+
+
+def evidence_key(value):
+    return evidence_known(value) or (type(value) is int and value >= 0)
+
+
+def evidence_document(identifier, version):
+    record = EVIDENCE_DOCUMENTS.get((identifier, version), {})
+    verified = evidence_verified(record) and evidence_known(record.get('name'))
+    document = {field: record.get(field) for field in ('name', 'source', 'verified_on')}
+    document.update(id=identifier, version=version, verified=verified)
+    if verified:
+        for field in ('issuer', 'online', 'visit', 'kiosk', 'fee', 'guide_url'):
+            document[field] = record.get(field)
+    return document
+
+
+def submission_spec(record):
+    """허용과 의무를 분리한다. 누락·오류 수량은 미확인으로 남긴다."""
+    spec = {}
+    for field in ('original_show', 'original_submit', 'copy_allowed', 'copy_required',
+                  'electronic_allowed', 'electronic_required'):
+        value = record.get(field)
+        spec[field] = value if isinstance(value, bool) else None
+    for field in ('original_count', 'copy_count', 'electronic_count'):
+        value = record.get(field)
+        spec[field] = value if type(value) is int and value > 0 else None
+    spec['submission_mode'] = record.get('submission_mode')
+    if spec['submission_mode'] == 'one_of':
+        spec['original_submit'] = spec['copy_required'] = None
+    spec['conflict'] = bool(
+        (spec['original_submit'] is False and spec['original_count'])
+        or (spec['submission_mode'] == 'one_of' and spec['copy_allowed'] is not True)
+        or any((spec[f'{kind}_required'] and spec[f'{kind}_allowed'] is not True)
+               or (spec[f'{kind}_count'] and (spec[f'{kind}_required'] is False
+                                             or spec[f'{kind}_allowed'] is False))
+               for kind in ('copy', 'electronic'))
+    )
+    return spec
+
+
+def evidence_rule(rule, office):
+    identifier = rule.get('document_id', rule.get('id'))
+    version = rule.get('document_version', rule.get('version'))
+    document = evidence_document(identifier, version)
+    scope = rule.get('scope') or {}
+    # 적용 범위가 명시된 규칙은 관할 정보가 일치해야만 사용한다.
+    actual = {**(office or {}), 'office_id': (office or {}).get('id')}
+    if any(k not in ROUTE_FIELDS or not v or actual.get(k) != v for k, v in scope.items()):
+        return None
+    item = {field: rule.get(field) for field in (
+        'rule_id', 'rule_version', 'source', 'verified_on', 'subject', 'subject_ref',
+        'subject_label', 'condition', 'validity', 'condition_key',
+    )}
+    item.update(document=document, name=document.get('name') or rule.get('name') or '서류명 확인 필요',
+                scope=scope, verified=False, requirement=None)
+    # 개인별 실제 발급일과 조건 충족 여부는 공통 규칙에 저장하지 않는다.
+    verified = (document['verified'] and evidence_verified(rule)
+                and all(evidence_key(key) for key in (identifier, version, item['rule_id'], item['rule_version']))
+                and all(evidence_known(rule.get(k)) for k in ('subject', 'subject_ref', 'condition', 'validity')))
+    if verified:
+        item['verified'] = True
+        if rule.get('requirement') in ('필수', '조건부'):
+            item['requirement'] = rule['requirement']
+        item.update(submission_spec(rule))
+        for field in ('sharing_allowed', 'admin_access_allowed', 'consent_required',
+                      'sharing_verified', 'sharing_condition_met', 'waiver_applicable', 'validity_required',
+                      'alternative_unconditional'):
+            value = rule.get(field)
+            item[field] = value if isinstance(value, bool) else None
+        value = rule.get('validity_value')
+        item['validity_value'] = value if type(value) is int and value > 0 else None
+        for field in ('submission_condition', 'electronic_condition', 'sharing_scope',
+                      'sharing_group_id', 'sharing_condition', 'sharing_source', 'admin_access_condition',
+                      'sharing_scope_code', 'sharing_calculation', 'waiver_basis',
+                      'waiver', 'alternative', 'alternative_condition', 'validity_unit',
+                      'validity_basis', 'validity_condition'):
+            item[field] = rule.get(field)
+        if item['conflict']:
+            item['verified'] = False
+            item['requirement'] = None
+        item['alternatives'] = []
+        for combination in rule.get('alternatives') or []:
+            if not combination or not all(isinstance(ref, (tuple, list)) and len(ref) == 2
+                                          and all(evidence_key(key) for key in ref) for ref in combination):
+                item.update(verified=False, requirement=None)
+                continue
+            # 대체 서류는 각각의 근거와 제출 수량을 사용한다. 기본 서류 수량을 상속하지 않는다.
+            option = []
+            for ref in combination:
+                alternative = evidence_document(*ref)
+                spec = (rule.get('alternative_rules') or {}).get(tuple(ref), {})
+                if alternative['verified'] and evidence_verified(spec):
+                    alternative['submission'] = submission_spec(spec)
+                    alternative['submission_source'] = spec['source']
+                    alternative['submission_verified_on'] = spec['verified_on']
+                option.append(alternative)
+            item['alternatives'].append(option)
+    # 같은 조건은 한 줄로 표시하되, 사업별 근거와 규칙 ID는 links에 각각 남긴다.
+    criteria = {k: v for k, v in item.items() if k not in ('rule_id', 'source', 'verified_on', 'scope')}
+    item['revision'] = sha256(json.dumps(criteria, sort_keys=True).encode()).hexdigest()
+    # 같은 접수 범위의 동일 규칙에서 사업별 부수만 다르면 함께 집계할 수 있다.
+    pool = {k: v for k, v in criteria.items() if k not in ('copy_count', 'original_count', 'electronic_count')}
+    item['pool_revision'] = sha256(json.dumps(pool, sort_keys=True).encode()).hexdigest()
+    return item
+
+
+def evidence_rules(service_id):
+    result = {}
+    office = reception_office(service_id)
+    for method, rules in EVIDENCE_RULES.get(service_id, {}).items():
+        result[method] = []
+        identities = {}
+        for rule in rules:
+            if rule.get('kind') != 'evidence':
+                continue
+            item = evidence_rule(rule, office if method == 'visit' else None)
+            if item is not None:
+                identity = (item['rule_id'], item['rule_version'], item['subject_ref'])
+                identities.setdefault(identity, []).append(item)
+                result[method].append(item)
+        for entries in identities.values():
+            if len({entry['revision'] for entry in entries}) > 1:
+                for entry in entries:
+                    entry.update(verified=False, requirement=None)
+    return result
+
+
 def application_guide(request, service_id):
     book = _book_context(request)
     item = next((s for s in book['items'] if s['id'] == service_id), None)
@@ -157,12 +402,35 @@ def application_guide(request, service_id):
     query = {k: request.GET[k] for k in ('category', 'q', 'mode') if k in request.GET}
     single = request.GET.get('view') == 'single'
     fragment = service_id + ('-single' if single else '')
-    route = item.get('howToApply', '')
-    portals = [(name, url) for name, url in PORTALS.items() if name in route]
+    # 예시 문구에 명시된 방법만 제공한다. 기관명이나 URL로 접수 여부를 추론하지 않는다.
+    choices = []
+    # 현재 결과는 선택 범위만 제한한다. 이전 목록의 선택도 같은 ID로 복원한다.
+    current_ids = {service['id'] for service in book['items']}
+    for service in SAMPLES:
+        route = service.get('howToApply') or ''
+        choices.append({
+            'service': service,
+            'current': service['id'] in current_ids,
+            'online': '온라인' in route or '앱·웹' in route,
+            'visit': '방문' in route,
+            'portals': [(name, url) for name, url in PORTALS.items() if name in route],
+        })
+
+    visits = {c['service']['id']: c['service'] for c in choices if c['visit']}
+    visit_data = {
+        'benefits': {s['id']: s.get('highlight') for s in book['items']},
+        'offices': {key: reception_office(key) for key in visits},
+        'operators': {key: s.get('department') for key, s in visits.items()},
+        'forms': [
+            {'token': key, 'title': form['title'], 'version': key.split('.')[1],
+             'pages': guide_pages(form), 'verified_on': form.get('verified_on'),
+             'services': sorted(visits.keys() & set(form['services']))}
+            for key, _, form in available_forms() if visits.keys() & set(form['services'])
+        ],
+    }
     return render(request, 'application_guide.html', {
-        'item': item, 'background': book['background'], 'portals': portals,
+        'visit_data': visit_data,
+        'evidence': {s['id']: evidence_rules(s['id']) for s in SAMPLES},
+        **book, 'item': item, 'choices': choices,
         'guide': FORM_GUIDE, 'book_url': reverse('service_list', query=query, fragment=fragment),
-        'mentions_visit': '방문' in route,
-        'mentions_online': '온라인' in route or '웹' in route,
-        'mentions_phone': '☎' in route or 'ARS' in route,
     })
