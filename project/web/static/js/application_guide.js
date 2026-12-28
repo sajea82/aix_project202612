@@ -1184,16 +1184,17 @@ function updateOutput() {
   outputSignature = JSON.stringify([new Date().toLocaleDateString('ko-KR', {timeZone: 'Asia/Seoul'}),
     officeFilter.value, types, targets.map(s => s.id), outputScope.locations.map(g => g.key),
     unknown.map(s => s.id), online.map(s => s.id), [...amounts].sort(), [...choicesByRule].sort(),
-    quantityPlan.entries.map(e => [e.key, e.need])]);
+    quantityPlan.entries.map(e => [e.key, e.need]),
+    types.includes('personal') ? Object.values(groups).map(items => items.map(s => [s.id, s.onlineDone])) : null]);
   if (outputState.last !== outputSignature) {
     outputState.last = null;
     outputState.done = false;
   }
   byId('confirm-output').hidden = !outputState.last;
   byId('output-done').checked = Boolean(outputState.done);
-  byId('print-status').textContent = !targets.length && !online.length
-    ? '인터넷 신청을 모두 완료해 출력할 준비 자료가 없습니다.'
-    : !types.length ? '출력할 자료를 선택해 주세요.' : '';
+  byId('scope-note').textContent = '개인 보관용은 기관 선택과 관계없이 전체 사업(인터넷 완료 포함)을 별도 페이지에 표시합니다. '
+    + '기관별 자료 범위 · ' + officeFilter.selectedOptions[0].textContent;
+  byId('print-status').textContent = types.length ? '' : '출력할 자료를 선택해 주세요.';
   for (const button of document.querySelectorAll('#print-actions button')) button.disabled = !types.length;
   saveOutputState();
   paper.replaceChildren();
@@ -1203,7 +1204,8 @@ function refreshScope() {
   outputScope = chooseScope();
   renderRequestFields();
   const {targets, visits, forms, online} = outputScope;
-  const counts = {summary: targets.length, offices: visits.length, documents: targets.length,
+  const counts = {personal: groups.visit.length + groups.online.length + groups.unknown.length,
+    summary: targets.length, offices: visits.length, documents: targets.length,
     guides: forms.length, online: online.length};
   for (const box of printChoices) {
     box.disabled = !counts[box.value];
@@ -1243,11 +1245,11 @@ function showOutput() {
   refreshScope();
 }
 
-function makeSheet(title) {
+function makeSheet(title, purpose = '상담용 참고자료') {
   const sheet = addText(paper, 'section', '');
   sheet.className = 'sheet';
   const date = new Date().toLocaleDateString('ko-KR', {timeZone: 'Asia/Seoul'});
-  addText(sheet, 'div', '모두의 복지   /   예시 · 상담용 참고자료 · 공식 신청서 아님   /   작성일 ' + date).className = 'stamp';
+  addText(sheet, 'div', '모두의 복지   /   예시 · ' + purpose + ' · 공식 신청서 아님   /   작성일 ' + date).className = 'stamp';
   addText(sheet, 'h2', title);
   return sheet;
 }
@@ -1266,7 +1268,7 @@ function officeContact(unit) {
     office.phone || '전화번호 확인 필요', '접수처 검증일 ' + office.verified_on].join(' · ');
 }
 
-function printEvidence(sheet, items, compact) {
+function printEvidence(sheet, items, compact, includeNotes = true) {
   const selected = new Set(items);
   for (const entry of quantityPlan.entries) {
     const parts = entry.parts.filter(p => selected.has(p.link.service));
@@ -1284,6 +1286,7 @@ function printEvidence(sheet, items, compact) {
     else record(sheet, name, [amountText(local), ...parts.map(({link}) =>
       link.service.title + ' · 검증일 ' + link.rule.verified_on)]);
   }
+  if (!includeNotes) return;
   const notes = new Set();
   for (const {link, row, text} of [...quantityPlan.issues, ...quantityPlan.skipped]) {
     if (selected.has(link.service)) notes.add(row.name + ' · ' + text);
@@ -1316,7 +1319,7 @@ function printMemo(sheet, unit) {
 
 function printRequest(unit) {
   const {office, items} = unit;
-  const sheet = makeSheet('복지 신청·상담 요청서');
+  const sheet = makeSheet('복지 신청·상담 요청서', '기관 전달용');
   sheet.classList.add('request');
   addText(sheet, 'h3', '① 신청 및 상담 희망 복지');
   for (const service of items) {
@@ -1355,10 +1358,100 @@ function printRequest(unit) {
   printMemo(sheet, unit);
 }
 
+// 기관 필터와 독립적으로 5단계에서 확정한 계산 결과를 읽는다.
+function personalDocuments(sheet) {
+  const byDocument = new Map();
+  for (const entry of quantityPlan.entries) {
+    const {rule} = entry.parts[0].link;
+    const subject = rule.subject_label || rule.subject;
+    const key = JSON.stringify([entry.doc.id, entry.doc.version, entry.doc.name, rule.subject,
+      subject, rule.condition, entry.method, entry.type]);
+    if (!byDocument.has(key)) byDocument.set(key, []);
+    byDocument.get(key).push(entry);
+  }
+  if (!byDocument.size) {
+    addText(sheet, 'p', '집계할 서류 수량이 없습니다. 아래 확인 사항을 참고하세요.');
+    return;
+  }
+  const table = addText(sheet, 'table', '');
+  const head = table.createTHead().insertRow();
+  for (const label of ['서류 · 신청 방법', '구분', '필요', '준비', '부족']) addText(head, 'th', label);
+  const body = table.createTBody();
+  for (const entries of byDocument.values()) {
+    const first = entries[0];
+    const {rule} = first.parts[0].link;
+    const name = [first.doc.name, rule.subject_label || rule.subject, rule.condition,
+      channels[first.method]].filter(known).join(' · ');
+    const row = body.insertRow();
+    addText(row, 'th', name);
+    const [total] = quantityTotals(entries);
+    for (const cell of totalCells(total)) addText(row, 'td', cell);
+    if (total.left || total.blank || total.unknown) row.lastChild.className = 'attention';
+  }
+  addText(sheet, 'p', '부족량은 접수처별로 계산합니다. 다른 곳의 초과분은 차감하지 않습니다.').className = 'muted';
+}
+
+function printPersonal() {
+  const sheet = makeSheet('복지 신청 종합 안내표', '개인 보관용 · 기관 전달 제외');
+  sheet.classList.add('personal');
+  const {visit, online, unknown} = groups;
+  const units = [...reception.units.values(), ...reception.unassigned];
+  const done = online.filter(item => item.onlineDone).length;
+  const checks = new Set();
+  for (const item of unknown) checks.add(item.title + ' · 신청 방법 확인 필요');
+  for (const item of checklist.missing) checks.add(item.title + ' · 서류 정보 미등록');
+  for (const {link, row, text} of quantityPlan.issues) checks.add(link.service.title + ' · ' + row.name + ' · ' + text);
+  for (const unit of units) {
+    const office = unit.office;
+    if (!unit.confirmed || !known(office?.department) || !known(office?.phone)) {
+      checks.add(unit.items.map(s => s.title).join(' / ') + ' · 접수처 정보와 접수 방식 확인 필요');
+    }
+  }
+  addText(sheet, 'h3', '① 전체 신청 현황');
+  addText(sheet, 'strong', '전체 ' + (visit.length + online.length + unknown.length) + '건 · 방문 ' + visit.length
+    + '건 · 인터넷 완료 ' + done + '건 / 미완료 ' + (online.length - done) + '건 · 방법 미확인 ' + unknown.length + '건');
+  addText(sheet, 'h3', '② 신청할 복지사업 및 신청 방법');
+  for (const item of visit) addText(sheet, 'p', '□ 방문 신청 · ' + item.title);
+  for (const item of online) addText(sheet, 'p', (item.onlineDone ? '인터넷 완료 표시' : '□ 인터넷 미완료') + ' · ' + item.title);
+  for (const item of unknown) addText(sheet, 'p', '□ 방법 확인 필요 · ' + item.title);
+  addText(sheet, 'p', '완료는 본인 기록 기준입니다. 신청 후 빈칸에 직접 표시하세요.').className = 'muted';
+  addText(sheet, 'h3', '③ 전체 필요 서류와 준비 수량');
+  if (done) addText(sheet, 'p', '인터넷 완료 표시 사업은 준비 수량에서 제외됩니다.').className = 'muted';
+  personalDocuments(sheet);
+  addText(sheet, 'h3', '④ 방문 기관 및 접수 단위별 준비 서류');
+  if (!units.length) addText(sheet, 'p', '선택한 방문 사업이 없습니다.');
+  const schedules = [];
+  for (const unit of units) {
+    const {office, items} = unit;
+    const label = office ? office.name + ' · 접수 ' + unit.number + ' · ' + receptionLabel(unit)
+      : '기관명·담당 부서 확인 필요';
+    const titles = items.map(s => s.title).join(' / ');
+    schedules.push(office ? label : titles + ' · 기관 확인 필요');
+    addText(sheet, 'strong', label).className = 'unit-title';
+    addText(sheet, 'p', '주소 ' + (office?.address || '확인 필요') + ' · 연락처 '
+      + (known(office?.phone) ? office.phone : '확인 필요'));
+    addText(sheet, 'p', '관련 사업 · ' + titles);
+    if (quantityPlan.entries.some(entry => entry.parts.some(p => items.includes(p.link.service)))) {
+      printEvidence(sheet, items, true, false);
+    } else {
+      addText(sheet, 'p', '집계된 서류 없음 · ⑤ 확인 사항 참조');
+    }
+  }
+  addText(sheet, 'h3', '⑤ 추가 확인 사항');
+  for (const check of checks) addText(sheet, 'p', '□ ' + check);
+  for (const {link, row, text} of quantityPlan.skipped) addText(sheet, 'p', link.service.title + ' · ' + row.name + ' · ' + text);
+  addText(sheet, 'p', '□ 제출 전 담당 기관에 서류 인정 기간과 제출 조건을 확인하세요.');
+  addText(sheet, 'h3', '⑥ 방문 일정 및 개인 메모');
+  for (const label of schedules) addText(sheet, 'p', '□ 방문 완료　____년 __월 __일　' + label);
+  addText(sheet, 'div', '개인 메모').className = 'memo-line';
+  addText(sheet, 'div', '').className = 'memo-line';
+}
+
 function buildPaper() {
   paper.replaceChildren();
   const include = key => outputState.types.includes(key);
   const {locations, unknown, forms, online} = outputScope;
+  if (include('personal')) printPersonal();
   if (include('summary')) {
     for (const group of locations) printRequest(group);
     for (const service of unknown) printRequest({items: [service]});

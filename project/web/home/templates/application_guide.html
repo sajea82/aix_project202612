@@ -7,7 +7,7 @@
   <title>신청 안내 | {{ item.title }} | 모두의 복지</title>
   <script src="{% static 'js/tailwind.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/list.css' %}">
-  <script defer src="{% static 'js/application_guide.js' %}?v=quantities-4"></script>
+  <script defer src="{% static 'js/application_guide.js' %}?v=personal-5"></script>
 </head>
 <body class="beige-pastel-bg">
 <main class="ebook-stage" data-service="{{ item.id }}">
@@ -187,6 +187,14 @@
       #paper{color:#172b33;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;font-size:11pt}
       #paper .sheet{background:white;break-before:page}
       #paper .sheet:first-child{break-before:auto}
+      #paper .personal{font-size:10.5pt;line-height:1.45}
+      #paper .personal h3{color:#115e59;margin:2.5mm 0 1mm;padding-top:1mm}
+      #paper .personal p{margin:.45mm 0}
+      #paper .personal table{width:100%;border-collapse:collapse;font-size:10pt}
+      #paper .personal :is(th,td){padding:1mm;border-bottom:1px solid #cbd5e1;text-align:left}
+      #paper .personal :is(tr,p){break-inside:avoid}
+      #paper .personal .attention{font-weight:800;color:#9a3412}
+      #paper .personal .unit-title{display:block;margin-top:2mm;break-after:avoid}
       #request-editor textarea{display:block;width:100%;margin:.5rem 0;padding:.75rem;border:1px solid #94a3b8;border-radius:.6rem;font-weight:400;resize:vertical}
       #paper .request h3{color:#115e59;margin-top:2.5mm;padding-top:1.5mm}
       #paper .request p{margin:.7mm 0;white-space:pre-wrap}
@@ -215,6 +223,10 @@
         #output :is(button,.action,select){padding:.6rem .5rem;font-size:.8rem;max-width:100%}
         #output .progress-grid{font-size:.76rem}
         #paper .sheet{padding:1rem;min-height:auto}
+      }
+      @media screen and (max-width:640px){
+        #output-preview{width:calc(100% - 1rem)}
+        #paper .sheet{width:100%}
       }
       @media print {
         @page{size:A4 portrait;margin:14mm}
@@ -426,10 +438,12 @@
           <div class="flex gap-2"><button id="print-all">전체 선택</button><button id="print-none">전체 해제</button></div>
         </div>
         <div id="office-filter" class="mb-3">
-          <label for="print-office" class="mr-2 font-bold">출력 범위</label>
+          <label for="print-office" class="mr-2 font-bold">기관별 자료 출력 범위</label>
           <select id="print-office"></select>
         </div>
+        <p id="scope-note" class="mb-3 text-sm text-teal-800" aria-live="polite"></p>
         <div id="print-options" class="rounded-xl border overflow-hidden">
+          <label><input type="checkbox" value="personal" aria-describedby="scope-note">개인 보관용 종합 안내표<small></small></label>
           <label><input type="checkbox" value="summary" checked>복지 신청·상담 요청서<small></small></label>
           <label><input type="checkbox" value="offices" checked>방문 신청 기관 안내<small></small></label>
           <label><input type="checkbox" value="documents" checked>필요 서류 체크리스트<small></small></label>

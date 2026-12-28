@@ -177,7 +177,7 @@ text-shadow:
 0 0 3px #ffffff;
 }
 
-/* 푸터와 동일한 너비를 확보한 뒤 남은 오른쪽 여백만 검색창에 사용한다. */
+/* 좁은 화면에서는 검색창을 배너와 카테고리 사이에 둔다. */
 #appRoot { container-type: inline-size; }
 .home-columns {
     display: grid;
@@ -189,21 +189,39 @@ text-shadow:
     max-width: none;
     padding-inline: 0;
 }
-#search { width: min(320px, 94%); margin: auto; background: white; word-break: keep-all; }
+/* 대표 카드 그림이 음수 여백으로 아래 테두리 밖에 잘리지 않도록 한다. */
+.home-columns a.gw-section-card .-mb-0\.5 { margin-bottom: 0; }
+#search { grid-row: 1; width: min(320px, 94%); margin: auto; background: white; word-break: keep-all; }
 
-/* 1550px + 양쪽 여백 각 245px */
-@container (min-width: 2040px) {
-    .home-columns { grid-template-columns: minmax(0, 1fr) 1550px minmax(0, 1fr); }
-    .home-columns > div { grid-column: 2; width: 100%; }
+/* PC에서는 검색창 공간을 먼저 확보하고 남은 폭을 카드에 배분한다. */
+@media (min-width: 1280px) {
+    .home-columns {
+        width: min(1886px, 96%);
+        margin-inline: auto;
+        grid-template-columns: minmax(0, 1fr) clamp(250px, 17vw, 320px);
+        column-gap: 16px;
+    }
+    .home-columns > div { width: 100%; min-width: 0; }
     #search {
-        width: min(320px, 100% - 24px);
-        margin: 0 8px 0 16px;
+        grid-column: 2;
+        width: 100%;
+        margin: 0;
         position: sticky;
         top: 16px;
         align-self: start;
         max-height: calc(100vh - 32px);
         overflow-y: auto;
     }
+}
+/* 넓은 화면에서는 기존처럼 카드를 가운데에 두고 오른쪽 여백을 사용한다. */
+@container (min-width: 2040px) {
+    .home-columns {
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr) 1550px minmax(0, 1fr);
+        column-gap: 0;
+    }
+    .home-columns > div { grid-column: 2; }
+    #search { grid-column: 3; width: min(320px, 100% - 24px); margin: 0 8px 0 16px; }
 }
 #search h2, #search h3 { display: flex; align-items: center; gap: 12px; font-weight: bold; }
 #search h3 { font-size: 20px; }
@@ -223,7 +241,7 @@ aside {
     padding: 16px;
     box-shadow: 0 3px 9px #152e3712;
 }
-#search { padding: 10px; }
+#search { padding: 10px; container: search-panel / inline-size; }
 #search h2 { background: var(--green); border-radius: 16px 16px 0 0; padding: 12px 18px; color: white; font-size: 24px; }
 aside .tabs { background: var(--green); padding: 0 3px; }
 aside .tabs button { font-size: 18px; background: #cce8dc; color: #214c40; }
@@ -243,7 +261,8 @@ h3 .lens { color: var(--green); }
 .tags li { padding: 4px 10px; border: 1px solid #d2dade; border-radius: 22px; font-size: 16px; }
 small { display: block; text-align: center; margin: 10px; color: #556474; font-size: 15px; }
 
-@container (min-width: 2040px) and (max-width: 2170px) {
+/* 검색창 안쪽 폭이 좁을 때만 기존 소형 탭과 여백을 사용한다. */
+@container search-panel (max-width: 278px) {
     #search h2 { font-size: 19px; padding: 12px 8px; }
     aside .tabs button { font-size: 15px; }
     #keyword, #custom { padding: 12px 6px; font-size: 16px; }
