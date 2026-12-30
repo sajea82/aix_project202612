@@ -38,7 +38,7 @@ class HomepageTests(TestCase):
                 self.assertContains(response, f'href="/list/?category={category}"')
 
     def test_current_sample_list(self):
-        response = self.client.get('/list/')
+        response = self.client.get('/list/?mode=sample')
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'list.html')
         self.assertTrue(views.SAMPLES)
@@ -64,7 +64,7 @@ class ServiceTests(TestCase):
         self.list_url = reverse('service_list')
 
     def assert_results(self, params, expected_ids):
-        response = self.client.get(self.list_url, params)
+        response = self.client.get(self.list_url, {'mode': 'sample', **params})
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'list.html')
         self.assertCountEqual(
@@ -115,7 +115,7 @@ class ServiceTests(TestCase):
         self.assertContains(response, 'data-service="demo-a"')
         self.assertContains(response, '신청 안내 | 새싹 지원')
         self.assertEqual(response.context['item'], self.items[0])
-        self.assertEqual(response.context['book_url'], '/list/?category=1-all#demo-a')
+        self.assertEqual(response.context['book_url'], '/list/?category=1-all&mode=sample#demo-a')
 
     def test_unknown_service(self):
         self.assertEqual(self.client.get('/apply/unknown/').status_code, 404)

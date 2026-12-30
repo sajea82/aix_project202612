@@ -1,0 +1,99 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ item.name|default:'복지정보 검색' }} | 모두의 복지</title>
+  <script src="{% static 'js/tailwind.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/list.css' %}">
+</head>
+<body class="beige-pastel-bg text-slate-800">
+<main class="max-w-4xl mx-auto p-5 sm:p-9">
+  <nav class="flex flex-wrap gap-4 text-teal-800 font-bold mb-6">
+    <a href="{% url 'index' %}">← 모두의 복지</a>
+    <a href="{% url 'catalog' %}">전국 공통 복지</a>
+    {% if can_preview %}<a href="{% url 'catalog' %}?preview=1">관리자 미리보기</a>{% endif %}
+  </nav>
+  {% if preview %}<p class="bg-amber-100 p-3 rounded-xl mb-4">관리자 전용 · 우선 검토 후보입니다. 미승인 자료와 적용 범위 미확인 자료가 포함됩니다.</p>{% endif %}
+  {% if item %}
+    <a class="underline" href="{% url 'catalog' %}?{{ request.GET.urlencode }}">검색 목록으로</a>
+    <article class="rounded-2xl bg-white mt-4 p-6 shadow-sm">
+      <p class="text-sm text-teal-800">{{ source.provider }} · 기준연도 {{ year|default:'미확인' }} · {{ item.get_scope_display }}</p>
+      <h1 class="text-2xl font-bold my-3">{{ item.display_name }}</h1>
+      {% if preview %}
+      <p class="text-sm">기본 검사 {{ item.get_basic_display }} · 정밀 검증 {{ item.get_review_display }} · {{ item.approved|yesno:'공개 승인,미승인' }}</p>
+      <p class="text-sm mt-2">출처 수정일 {{ updated|default:'미확인' }} · {{ source.external_id }}</p>
+      {% endif %}
+      {% if housing %}
+        <aside class="bg-teal-50 rounded-xl mt-5 p-4">
+          <strong>2026년 주거급여 안내</strong>
+          <p>소득인정액 기준은 기준 중위소득 48% 이하입니다. 월급만으로 수급 여부를 판단할 수 없습니다.</p>
+          <p>임차가구는 임차급여, 자가가구는 수선유지급여를 확인하세요. 구체적인 지원 여부는 담당기관에서 판단합니다.</p>
+          {% if guide.고시주소 %}<a class="underline" href="{{ guide.고시주소 }}" rel="noreferrer">국토교통부 선정기준 및 기준임대료</a> · {% endif %}
+          <a class="underline" href="{{ ministry }}" rel="noreferrer">보건복지부 급여별 선정기준</a>
+        </aside>
+      {% endif %}
+      <dl class="mt-5">
+        {% for label,value in fields %}
+          <div class="grid sm:grid-cols-4 gap-2 border-t py-4">
+            <dt class="font-bold text-teal-800">{{ label }}</dt>
+            <dd class="sm:col-span-3 whitespace-pre-line break-words">{{ value|default:'자료 미확인' }}</dd>
+          </div>
+        {% empty %}<p>개인정보 의심 항목 검토 중으로 본문을 표시하지 않습니다.</p>{% endfor %}
+      </dl>
+      <p class="text-sm text-slate-600">일반 정보 안내입니다. 최종 지원 여부와 제출서류는 담당기관에서 확인하세요.</p>
+      {% if guide %}<p class="mt-2 text-sm">보건복지부 「2026 나에게 힘이 되는 복지서비스」 {{ guide.근거쪽 }}쪽</p>{% endif %}
+      <div class="flex flex-wrap gap-3 mt-5 text-teal-800 font-bold">
+        {% if ref %}<a href="{{ ref }}" rel="noreferrer">{{ source.provider }} {% if direct %}공식 출처{% else %}홈페이지{% endif %} ↗</a>{% endif %}
+        {% for provider,url in alternatives %}<a href="{{ url }}" rel="noreferrer">{{ provider }} 공식 출처 ↗</a>{% endfor %}
+        {% if apply_url %}<a href="{{ apply_url }}" rel="noreferrer">{{ portal_name }} 신청 경로 확인 ↗</a>{% endif %}
+      </div>
+      <p class="text-xs mt-2">외부 링크의 접속 및 실제 접수 가능 여부는 별도 확인이 필요합니다.</p>
+      {% if preview %}
+        <p class="mt-4">적용 범위 근거 · {{ item.scope_basis|default:'미확인' }}</p>
+        <p>기본 검사 보류 · {{ info.보류사유|join:', '|default:'기록 없음' }}</p>
+        <p>{{ source.terms }}</p>
+      {% endif %}
+      {% for c in cards %}
+        <a class="block mt-3 underline" href="{% url 'service_list' %}?mode=sample#{{ c.id }}">예시 안내책자 {% if preview %}연결 후보{% endif %} · {{ c.title }}</a>
+      {% endfor %}
+    </article>
+  {% else %}
+    <h1 class="text-2xl font-bold mb-5">{% if preview %}복지자료 검토{% else %}전국 공통 복지정보{% endif %}</h1>
+    <form class="grid sm:grid-cols-4 gap-3 rounded-2xl bg-white p-5 shadow-sm">
+      {% if preview %}<input type="hidden" name="preview" value="1">{% endif %}
+      {% if card %}<input type="hidden" name="card" value="{{ card }}">{% endif %}
+      <label>사업명·키워드<input class="border rounded-lg p-2 w-full" name="q" maxlength="80" value="{{ request.GET.q }}"></label>
+      <label>지원 대상<input class="border rounded-lg p-2 w-full" name="target" maxlength="80" value="{{ request.GET.target }}"></label>
+      <label>분야<input class="border rounded-lg p-2 w-full" name="category" maxlength="80" value="{{ request.GET.category }}"></label>
+      <button class="rounded-lg bg-teal-800 text-white p-2 self-end font-bold">검색</button>
+    </form>
+    <p class="my-5 font-semibold">{% if card %}안내책자 관련 사업 · {% endif %}{% if preview %}출처별 {% endif %}검색 결과 {{ page.paginator.count }}건</p>
+    <ul class="grid sm:grid-cols-2 gap-4">
+      {% for row in page %}
+        <li class="bg-white rounded-xl shadow-sm">
+          <a class="block p-5" href="{% url 'catalog_detail' row.pk %}?{{ filters }}&amp;page={{ page.number }}">
+            <span class="text-sm text-teal-800">{{ row.source.provider }} · {{ row.get_scope_display }} · {{ row.category|default:'분야 미확인' }}</span>
+            <h2 class="text-lg font-bold my-2">{{ row.display_name }}</h2>
+            <p>{% if row.source.raw.기본검사.개인정보패턴 == '검토 필요' %}본문 검토 중{% else %}{{ row.display_summary|truncatechars:100 }}{% endif %}</p>
+            <p class="mt-3 text-sm">기준연도 {% firstof row.source.raw.복지사업.기준연도 row.source.raw.기본검사.기준연도 '미확인' %}{% if preview %} · 기본 검사 {{ row.get_basic_display }} · 정밀 검증 {{ row.get_review_display }}{% endif %} →</p>
+          </a>
+        </li>
+      {% empty %}
+        <li class="sm:col-span-2 bg-white rounded-xl p-6">{% if preview %}검색 결과가 없습니다.{% else %}현재 조건에 맞는 공개 승인 자료가 없습니다. 미등록 상태가 지원 대상 제외를 의미하지 않습니다.{% endif %}
+          <a class="underline" href="https://www.bokjiro.go.kr/" rel="noreferrer">복지로에서 확인</a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+      <nav class="flex justify-center gap-5 my-6">
+        {% if page.has_previous %}<a href="?{{ filters }}&amp;page={{ page.previous_page_number }}">← 이전</a>{% endif %}
+        <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?{{ filters }}&amp;page={{ page.next_page_number }}">다음 →</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% endif %}
+</main>
+</body>
+</html>

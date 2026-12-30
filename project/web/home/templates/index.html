@@ -35,7 +35,7 @@
                     <p class="text-xs sm:text-sm text-slate-700 font-medium max-w-md pl-1 sm:pl-12 mb-3">{{ section.description }}</p>
                     <div class="pl-1 sm:pl-12">
                         <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 text-xs sm:text-sm font-extrabold text-slate-900 shadow-sm border border-white">
-                            {{ section.sample_count }}개 핵심 복지 바로보기 <svg class="gw-sec-title w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+                            {% if forloop.first %}전국 공통 복지{% else %}예시 {{ section.sample_count }}개{% endif %} 바로보기 <svg class="gw-sec-title w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
                         </span>
                     </div>
                 </div>
@@ -82,11 +82,13 @@
             <button id="ai" aria-controls="custom" aria-pressed="false">AI 맞춤 검색</button>
         </div>
         <div id="keyword">
-            <p>찾고 싶은 복지서비스를 검색하세요.</p>
-            <form class="field" action="{% url 'service_list' %}">
+            <p><a href="{% url 'service_list' %}" class="font-bold underline">전국 공통 복지정보 검색 →</a></p>
+            <p>전국 공통 복지정보를 검색하세요. <a href="{% url 'service_list' %}" class="underline?mode=sample">예시 안내책자</a></p>
+            <form id="search-catalog" class="field" action="{% url 'service_list' %}">
                 <input type="search" name="q" maxlength="80" required aria-label="검색어" placeholder="검색어 입력" autocomplete="off">
                 <button type="submit">검색</button>
             </form>
+            <button type="submit" form="search-catalog" name="mode" value="sample" formaction="{% url 'service_list' %}">같은 검색어로 예시 카드 찾기</button>
             <h3><span class="lens" aria-hidden="true"></span>추천 검색어</h3>
             <ul class="tags">
                 <li>#기초생활보장</li><li>#주거지원</li><li>#양육수당</li>
@@ -98,7 +100,7 @@
                 <button name="mode" value="ai">AI 검색 시작</button>
             </form>
         </div>
-        <small>화면 확인용 예시</small>
+        <small>맞춤 검색은 화면 확인용 예시입니다.</small>
     </aside>
 </div>
 {% endblock %}

@@ -1,6 +1,13 @@
-// WelfarePlus/web/app.js에서 안내책자 전용 로직만 이전. Django가 선택한 예시만 사용한다.
+// 전자책은 서버가 선택한 공개 안내 또는 별도 예시 한 종류만 표시한다.
 (() => {
 const root = document.getElementById('appRoot');
+const publicBook = root.dataset.public === '1';
+if (publicBook && /^#kr-\d{2}(-single)?$/.test(location.hash)) {
+  const legacy = new URL(location.href);
+  legacy.searchParams.set('mode', 'sample');
+  location.replace(legacy.href);
+  return;
+}
 const listItems = JSON.parse(document.getElementById('book-items').textContent);
 if (!listItems.length) return;
 const sub = {name: escFinderHtml(root.dataset.title)};
@@ -79,6 +86,7 @@ const ttsBody = s.isAppendix
 ? `${s.title}. ${s.highlight}.`
 : s.shortSummary
 ? `${s.title}. ${s.shortSummary}. 지원대상은 ${s.targetSummary}. 핵심 혜택은 ${s.benefitHighlight}. ${s.benefitDetail}. 신청방법은 ${s.applyChannels}. 문의는 ${s.contactInfo}입니다.`
+: publicBook ? `${s.title}. ${s.summary}. 지원대상은 ${s.target}. ${s.highlight}. 신청방법은 ${s.howToApply}. 문의는 ${s.department} ${s.phone}입니다.`
 : `${s.title}. ${s.summary}. 지원대상은 ${s.target}. 지원내용은 ${s.benefit}. 신청방법은 ${s.howToApply}. 문의는 ${s.department} ${s.phone}입니다.`;
 const u = new SpeechSynthesisUtterance(ttsBody);
 u.lang = 'ko-KR';
@@ -493,7 +501,7 @@ function buildGmCleanBlocks(d) {
 const ic = buildGmIcons();
 // 펼침 상태는 사업별로 분리하고 보기 방식이 바뀌어도 유지한다.
 function row(key, label, color, summary, details) {
-  const id = 'detail-' + d.id + '-' + key;
+  const id = 'detail-' + escFinderHtml(d.id) + '-' + key;
   const open = expanded.has(id);
   return `
   <section class="gm-sec-row ${key === 'contact' ? 'is-last-row' : ''}">
@@ -515,13 +523,34 @@ const targetRowHtml = row('target', '지원대상', 'teal', detailText(d.target)
 const benefitRowHtml = row('benefit', '지원내용', 'navy',
   `<strong class="text-slate-900">${detailText(d.highlight)}</strong>`,
   [detailText(d.benefit)]);
+if (publicBook) {
+  const links = d.sources.map(source =>
+    `<a class="gm-inline-phone-btn" rel="noreferrer" href="${escFinderHtml(source.url)}">${detailText(source.name)} ↗</a>`
+  ).join(' ');
+  const number = String(d.phone || '').replace(/[\s()-]/g, '');
+  const phone = /^\+?\d+$/.test(number)
+    ? `<a class="gm-inline-phone-btn" href="tel:${number}">${detailText(d.phone)}</a>
+       <button type="button" class="gm-inline-phone-btn" data-action="copy-phone" data-phone="${detailText(d.phone)}">복사</button>`
+    : detailText(d.phone);
+
+
+  const applyRowHtml = row('apply', '신청방법', 'indigo',
+    `${detailText(d.howToApply)} <a class="gm-inline-phone-btn" href="${escFinderHtml(d.detailUrl)}">공식 안내 →</a>`,
+    [`신청 기간 · ${detailText(d.applicationPeriod)}`, `준비 서류 · ${detailText(d.documentGuidance)}`]);
+  const contactRowHtml = row('contact', '문 의', 'soft',
+    `${detailText(d.department)} · ${phone}<div>${links}</div>`,
+    [`자료 확인일 · ${detailText(d.sourceMeta.checkedAt)}`]);
+  return {targetRowHtml, benefitRowHtml, applyRowHtml, contactRowHtml};
+}
 const guide = new URL(root.dataset.apply.replace('SERVICE_ID', encodeURIComponent(d.id)), location.origin);
 for (const [key, value] of new URLSearchParams(location.search)) {
   if (['category', 'q', 'mode'].includes(key)) guide.searchParams.set(key, value);
 }
 if (!state.flipSpread) guide.searchParams.set('view', 'single');
+const catalog = new URL(root.dataset.catalog, location.origin);
+catalog.searchParams.set('card', d.id);
 const applyRowHtml = row('apply', '신청방법', 'indigo',
-  `<span>${detailText(d.howToApply)}</span> <a class="gm-inline-phone-btn" href="${escFinderHtml(guide.href)}">신청 안내 →</a>`,
+  `<span>${detailText(d.howToApply)}</span> <a class="gm-inline-phone-btn" href="${escFinderHtml(guide.href)}">신청 안내 →</a> <a class="gm-inline-phone-btn" href="${escFinderHtml(catalog.href)}">${catalog.searchParams.has('preview') ? '연결 후보 미리보기' : '공식자료 보기'} →</a>`,
   [`신청 기간 · ${detailText(d.applicationPeriod)}`,
    `준비 서류 · ${detailText(d.documentGuidance)}`]);
 // 사업에 등록된 번호만 사용한다. 공통 상담 번호를 기관 직통 번호로 표시하지 않는다.
@@ -669,9 +698,9 @@ return `
 <div class="flex items-start gap-3 min-w-0">
 <div class="gm-page-num">${pageNoStr}</div>
 <div class="min-w-0">
-<div class="gm-page-eyebrow">${s.situation || sub.name}${s.scope === '숨은혜택' ? ' · ★ 숨은혜택' : ''}</div>
-<h1 class="gm-page-title">${s.title}</h1>
-<div class="gm-page-lead">${s.summary}</div>
+<div class="gm-page-eyebrow">${s.situation ? detailText(s.situation) : sub.name}${s.scope === '숨은혜택' ? ' · ★ 숨은혜택' : ''}</div>
+<h1 class="gm-page-title">${detailText(s.title)}</h1>
+<div class="gm-page-lead">${detailText(s.summary)}</div>
 </div>
 </div>
 </header>
@@ -711,7 +740,7 @@ const tocItemsHtml = list.map((item, idx) => `
 <button type="button" data-action="ebook-jump" data-idx="${idx}"
 class="ebook-toc-item ${!isClosedCover && (idx === state.ebookIndex || (state.flipSpread && window.innerWidth > 720 && idx === state.ebookIndex + 1)) ? 'active' : ''}">
 <span class="ebook-toc-no">${String(idx + 1).padStart(2, '0')}</span>
-<span class="ebook-toc-title">${item.scope === '숨은혜택' ? '★ ' : ''}${item.title}</span>
+<span class="ebook-toc-title">${item.scope === '숨은혜택' ? '★ ' : ''}${detailText(item.title)}</span>
 </button>
 `).join('');
 
@@ -727,8 +756,8 @@ ${list.map((item, idx) => `
 <button type="button" data-action="ebook-jump" data-idx="${idx}"
 class="text-left p-3 rounded-xl border-2 transition bg-white hover:border-teal-500 ${idx === state.ebookIndex ? 'border-teal-600 ring-2 ring-teal-100' : 'border-slate-200'}">
 <div class="text-xs font-black text-teal-600">${String(idx + 1).padStart(2, '0')} ${item.scope === '숨은혜택' ? '· ★숨은혜택' : ''}</div>
-<div class="text-xs font-bold text-slate-900 mt-1 line-clamp-2">${item.title}</div>
-<div class="text-[11px] text-slate-500 mt-1 line-clamp-1">${item.highlight}</div>
+<div class="text-xs font-bold text-slate-900 mt-1 line-clamp-2">${detailText(item.title)}</div>
+<div class="text-[11px] text-slate-500 mt-1 line-clamp-1">${detailText(item.highlight)}</div>
 </button>
 `).join('')}
 </div>

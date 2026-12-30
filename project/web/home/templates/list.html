@@ -7,10 +7,10 @@
   <title>{{ title }} | 복지 목록 | 모두의 복지</title>
   <script src="{% static 'js/tailwind.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/list.css' %}">
-  <script defer src="{% static 'js/list.js' %}"></script>
+  <script defer src="{% static 'js/list.js' %}?v=book54"></script>
 </head>
 <body class="min-h-screen flex flex-col beige-pastel-bg">
-  <main id="appRoot" class="flex-1" data-background="{% static background %}"
+  <main id="appRoot" data-public="{{ public_book|yesno:'1,0,0' }}" data-catalog="{% url 'catalog' %}{% if not public_book and user.is_staff and perms.home.view_welfareservice %}?preview=1{% endif %}" class="flex-1" data-background="{% static background %}"
         data-home="{% url 'index' %}" data-apply="{% url 'application_guide' 'SERVICE_ID' %}" data-title="{{ title }}" data-section="{{ subtitle }}"
         data-notice="{{ notice }}" data-category="{{ category|default:'' }}">
     {% if not items %}

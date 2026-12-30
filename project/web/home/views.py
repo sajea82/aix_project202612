@@ -10,6 +10,12 @@ from django.conf import settings
 from django.http import FileResponse, Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.core.paginator import Paginator
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404
+from django.views.decorators.cache import never_cache
+
+from . import publication, services
 from django.views.decorators.http import require_GET
 
 
@@ -122,12 +128,114 @@ def _book_context(request):
         'title': title, 'subtitle': subtitle, 'notice': notice,
         'items': items, 'total': len(SAMPLES), 'category': category,
         'background': f'images/{29 + group}-sec{group}.webp',
-        'preview': not category, 'all_items': not request.GET,
+        'preview': not category, 'all_items': not (category or 'q' in request.GET or request.GET.get('mode') == 'ai'),
     }
 
 
+def can_preview(user):
+    return user.is_active and user.is_staff and user.has_perm('home.view_welfareservice')
+
+
+@never_cache
+@require_GET
+def catalog(request, pk=None):
+    preview = request.GET.get('preview') == '1'
+    if preview and not can_preview(request.user):
+        raise PermissionDenied
+    rows = services.records(preview)
+    params = request.GET.copy()
+    params.pop('page', None)
+    context = {'preview': preview, 'can_preview': can_preview(request.user),
+               'filters': params.urlencode(), 'card': params.get('card', '')}
+    if pk:
+        item = get_object_or_404(rows, pk=pk)
+        source = item.source
+        raw = source.raw
+        info = raw.get('기본검사', {})
+        official = services.source_url(source)
+        portal = PORTALS.get(source.provider)
+        related = set(services.related_cards(item, preview))
+        fields = [
+            ('사업 소개', item.summary), ('지원 대상', item.target),
+            ('선정 기준', item.criteria), ('지원 내용', item.benefit),
+            ('신청 기간', item.period), ('신청 방법', item.method),
+            ('접수기관', item.office), ('담당기관', source.agency),
+            ('문의처', source.contact), ('기본 필요서류 원문', item.documents),
+        ]
+        guide = publication.display(item)
+        if guide:
+            # 금액·연령·모집일이 섞인 원본 요약을 검토한 설명과 함께 노출하지 않는다.
+            intro = item.summary if not any(c.isdigit() for c in item.summary) else ''
+            if guide.get('기준임대료'):
+                intro = guide['안내']
+            fields = ([('사업 소개', intro)] if intro else []) + [
+                ('지원 대상', guide['대상']),
+                ('선정 기준', guide.get('선정기준', '세부 요건은 아래 공식 출처에서 확인하세요.')),
+                ('지원 내용', guide.get('기준임대료') or guide['안내']),
+                ('신청 기간', guide.get('기간', '접수 일정은 담당기관에 확인하세요.')),
+                ('신청 방법·접수기관', guide['경로']), ('담당기관', source.agency),
+                ('문의처', source.contact), ('필요서류 안내', guide.get('서류안내',
+                    '신청 유형과 가구 상황에 따라 다릅니다. 접수기관에 필요한 서류를 확인하세요.')),
+            ]
+            # 다른 출처가 공개되지 않았으면 해당 주소나 이름도 전달하지 않는다.
+            alternatives = rows.filter(pk__in=guide['출처순서']).exclude(pk=item.pk)
+            context['alternatives'] = [(other.source.provider, services.source_url(other.source))
+                                       for other in alternatives if services.source_url(other.source)]
+            context['guide'] = guide
+        # 개인 연락처 의심 자료는 내부 화면에서도 본문 노출을 제한한다.
+        if info.get('개인정보패턴') == '검토 필요':
+            fields, official = [], ''
+        application = ''
+        if guide:
+            for label, url in {**PORTALS, '홈택스': 'https://www.hometax.go.kr/'}.items():
+                if label in guide['경로']:
+                    application = url
+                    context['portal_name'] = label
+                    break
+        elif isinstance(raw.get('신청방법'), dict):
+            address = (raw['신청방법'].get('신청URL') or '').rstrip('/')
+            for label, url in PORTALS.items():
+                if address == url.rstrip('/'):
+                    application = url
+                    context['portal_name'] = label
+                    break
+        context.update(item=item, source=source, fields=fields, info=info,
+                       ref=official or portal, direct=bool(official),
+                       year=raw.get('복지사업', {}).get('기준연도') or info.get('기준연도'),
+                       updated=raw.get('사업출처연결', {}).get('수정일시'),
+                       housing=source.external_id in services.HOUSING,
+                       ministry=services.MINISTRY,
+                       apply_url=application,
+                       cards=[s for s in SAMPLES if s['id'] in related])
+    else:
+        rows = services.search(rows, params, preview)
+        context['page'] = Paginator(rows, 20).get_page(request.GET.get('page'))
+        for row in context['page']:
+            publication.display(row)
+    return render(request, 'catalog.html', context)
+
+
+@never_cache
+@require_GET
 def service_list(request):
-    return render(request, 'list.html', _book_context(request))
+    category = request.GET.get('category')
+    # 분류 근거가 없는 세부 책자는 기존 예시 전용으로 유지한다.
+    if request.GET.get('mode') in ('sample', 'ai') or (category and category != '1-all'):
+        return render(request, 'list.html', _book_context(request))
+
+    keyword = request.GET.get('q', '').strip()[:80]
+    params = {'q': keyword}
+    rows = services.search(services.records(False), params, False)
+    if 'q' in request.GET and not keyword:
+        rows = rows.none()
+    items = services.public_book(rows)
+    return render(request, 'list.html', {
+        'title': f'“{keyword}” 검색 결과' if keyword else '전국 공통 복지정보',
+        'subtitle': '전국 공통 복지정보', 'category': category,
+        'background': 'images/30-sec1.webp', 'items': items, 'total': len(items),
+        'notice': f'공공자료 기반 일반 안내 · {len(items)}개 사업 · 최종 지원 여부는 담당기관에서 확인하세요.',
+        'public_book': True,
+    })
 
 
 # 원본 시안과 예시에 명시된 기관 홈페이지. 접수·다운로드 주소가 아니다.
@@ -400,6 +508,8 @@ def application_guide(request, service_id):
         raise Http404('선택한 목록에 없는 복지사업입니다.')
 
     query = {k: request.GET[k] for k in ('category', 'q', 'mode') if k in request.GET}
+    if not query.get('category') or query['category'] == '1-all':
+        query.setdefault('mode', 'sample')
     single = request.GET.get('view') == 'single'
     fragment = service_id + ('-single' if single else '')
     # 예시 문구에 명시된 방법만 제공한다. 기관명이나 URL로 접수 여부를 추론하지 않는다.
